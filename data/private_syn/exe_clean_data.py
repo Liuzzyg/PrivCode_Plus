@@ -10,14 +10,110 @@ import argparse
 import multiprocessing as mp
 
 
-def create_problem_language_mapping(original_data):
-    problem_language_map = {}
-    for original_sample in original_data:
-        problem = original_sample.get("problem", "").strip().lower()
-        language = original_sample.get("lang", "unknown")
-        # pdb.set_trace()
-        problem_language_map[problem] = language
-    return problem_language_map
+def detect_language_from_code(code_str):
+    """
+    Detect programming language from code snippet based on syntax patterns.
+
+    Returns:
+        str: Detected language ('python', 'java', 'cpp', 'typescript', 'swift', 'rust', 'php', 'shell', 'csharp') or 'unknown'
+    """
+    # First, check if the first line is a language identifier
+    try:
+        if not code_str.strip():
+            return 'unknown'
+        first_line = code_str.splitlines()[0].strip().lower()
+    except IndexError:
+        return 'unknown'
+
+    valid_languages = {'python', 'typescript', 'swift', 'cpp', 'java', 'rust', 'php', 'shell', 'csharp'}
+    if first_line in valid_languages:
+        # Return the language directly if first line is a valid language identifier
+        return first_line
+
+    code_lower = code_str.lower().strip()
+
+    # Python indicators
+    python_indicators = [
+        'def ', 'import ', 'from ', 'class ', 'print(',
+        '__init__', 'self.', 'elif ', '# ', 'range(', 'len(',
+        'lambda ', 'with ', 'as ', ': pass', 'self,'
+    ]
+
+    # Java indicators
+    java_indicators = [
+        'public class', 'private class', 'public static void main',
+        'system.out.', 'public void', 'private void', 'extends ', 'implements ',
+        'new ', '@override', 'import java.', 'package '
+    ]
+
+    # C++ indicators
+    cpp_indicators = [
+        '#include <', 'std::', 'cout <<', 'cin >>',
+        'int main(', 'namespace ', 'vector<', 'using namespace',
+        '#include "', 'iostream', 'nullptr'
+    ]
+
+    # TypeScript/JavaScript indicators
+    typescript_indicators = [
+        'function ', 'const ', 'let ', 'var ', '=>',
+        'console.log', 'require(', 'export ', 'import ',
+        'interface ', 'type ', ': string', ': number', 'async '
+    ]
+
+    # Swift indicators
+    swift_indicators = [
+        'func ', 'var ', 'let ', 'import foundation', 'import uikit',
+        'override ', 'extension ', 'protocol ', 'struct ',
+        'class ', ': int', ': string', 'guard ', 'if let '
+    ]
+
+    # Rust indicators
+    rust_indicators = [
+        'fn ', 'let mut ', 'pub fn', 'impl ', 'trait ',
+        'use std::', 'println!(', 'vec![', 'match ', '-> ',
+        '&str', 'option<', 'result<'
+    ]
+
+    # PHP indicators
+    php_indicators = [
+        '<?php', '$', 'echo ', 'function ', 'class ',
+        'public function', 'private function', 'namespace ',
+        '->',  'array(', 'foreach '
+    ]
+
+    # Shell indicators
+    shell_indicators = [
+        '#!/bin/bash', '#!/bin/sh', 'echo ', 'if [', 'fi',
+        'then', 'else', 'elif', 'for ', 'while ', 'do',
+        'done', 'esac', 'case ', '${'
+    ]
+
+    # C# indicators
+    csharp_indicators = [
+        'using system', 'namespace ', 'public class', 'private class',
+        'public void', 'static void main', 'console.writeline',
+        'public static', 'get; set;', 'override '
+    ]
+
+    # Count matches for each language
+    scores = {
+        'python': sum(1 for ind in python_indicators if ind in code_lower),
+        'java': sum(1 for ind in java_indicators if ind in code_lower),
+        'cpp': sum(1 for ind in cpp_indicators if ind in code_lower),
+        'typescript': sum(1 for ind in typescript_indicators if ind in code_lower),
+        'swift': sum(1 for ind in swift_indicators if ind in code_lower),
+        'rust': sum(1 for ind in rust_indicators if ind in code_lower),
+        'php': sum(1 for ind in php_indicators if ind in code_lower),
+        'shell': sum(1 for ind in shell_indicators if ind in code_lower),
+        'csharp': sum(1 for ind in csharp_indicators if ind in code_lower),
+    }
+
+    # Get language with highest score
+    if max(scores.values()) == 0:
+        return 'unknown'
+
+    detected = max(scores, key=scores.get)
+    return detected
 
 
 def is_code_runnable(code_str, language, temp_dir):
@@ -177,35 +273,45 @@ def is_code_runnable(code_str, language, temp_dir):
             print(f"Error during cleanup: {e}")
 
 
-def process_data_chunk(chunk, problem_language_map, temp_dir, progress, cleaned_data, lock):
+def process_data_chunk(chunk, temp_dir, progress, cleaned_data, lock):
     local_temp_dir = os.path.join(temp_dir, f"temp_{os.getpid()}")
     local_cleaned_data = []
-    for line in chunk:
+
+    for data in chunk:
         try:
-            data = json.loads(line)
+            # data is already a dict, no need to json.loads
             problem = data.get("problem", "")
-            solution = data.get("generated_solution", "")
-            code_sections = solution.split("```")
-            if len(code_sections) > 2:
-                cleaned_solution = code_sections[1].strip()
+            solution = data.get("solution", "")
 
-                matched_language = problem_language_map.get(
-                    problem.strip().lower(), "unknown"
+            # Skip empty solutions
+            if not solution or not solution.strip():
+                print("[DEBUG] Skipping empty solution")
+                continue
+
+            # Detect language directly from code instead of mapping from prompt
+            matched_language = detect_language_from_code(solution)
+            print(f"[DEBUG] Detected language: {matched_language}")
+
+            # Validate code is runnable
+            print(f"[DEBUG] Checking if code is runnable, language: {matched_language}")
+            runnable = is_code_runnable(solution, matched_language, local_temp_dir)
+            print(f"[DEBUG] is_code_runnable returned: {runnable}")
+
+            if runnable:
+                local_cleaned_data.append(
+                    {
+                        "language": matched_language,
+                        "problem": problem,
+                        "solution": f"'''{solution}'''",
+                    }
                 )
-
-                if is_code_runnable(cleaned_solution, matched_language, local_temp_dir):
-                    # pdb.set_trace()
-                    local_cleaned_data.append(
-                        {
-                            "language": matched_language,
-                            "problem": problem,
-                            "solution": f"'''{cleaned_solution}'''",
-                        }
-                    )
-        except Exception:
+                print(f"[DEBUG] Added to cleaned data! Total: {len(local_cleaned_data)}")
+        except Exception as e:
+            print(f"[DEBUG] Error processing sample: {e}")
             continue
         finally:
-            with progress.get_lock():  # Update total progress
+            # Update progress even if there's an error
+            with progress.get_lock():
                 progress.value += 1
 
     # Append local results to shared list with lock
@@ -219,21 +325,13 @@ def clean_data_with_executability_parallel(
     temp_dir = os.path.join(os.path.dirname(output_file), "temp")
     os.makedirs(temp_dir, exist_ok=True)
 
-    # Load dataset
-    dataset = load_dataset(
-        "ise-uiuc/Magicoder-OSS-Instruct-75K", split="train"
-    )
-    dataset = dataset.train_test_split(test_size=0.74, seed=42)
-    test_data = dataset["test"]
-    print("Successfully loaded magicoder test data!")
-
-    problem_language_map = create_problem_language_mapping(test_data)
+    # with open(input_file, "r", encoding="utf-8") as infile:
+        # lines = [json.loads(line) for line in infile][:20]  
 
     with open(input_file, "r", encoding="utf-8") as infile:
-        lines = infile.readlines()
+        lines = [json.loads(line) for line in infile]
 
-    # with open(input_file, "r", encoding="utf-8") as infile:
-    #     lines = [json.loads(line) for line in infile][:100]  
+    # print(f"lines is: {lines}")
 
     total_lines = len(lines)
     chunk_size = (total_lines + num_workers - 1) // num_workers
@@ -251,7 +349,7 @@ def clean_data_with_executability_parallel(
     for chunk in chunks:
         p = mp.Process(
             target=process_data_chunk,
-            args=(chunk, problem_language_map, temp_dir, progress, cleaned_data, lock),
+            args=(chunk, temp_dir, progress, cleaned_data, lock),
         )
         processes.append(p)
 
@@ -269,6 +367,8 @@ def clean_data_with_executability_parallel(
 
     # Save cleaned data
     flattened_data = list(cleaned_data)
+    print(f"[DEBUG] Total cleaned data entries: {len(flattened_data)}")
+
     with open(output_file, "w", encoding="utf-8") as outfile:
         for entry in flattened_data:
             outfile.write(json.dumps(entry, ensure_ascii=False) + "\n")

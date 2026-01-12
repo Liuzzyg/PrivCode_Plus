@@ -878,7 +878,7 @@ class Trainer:
                 code_snippets = code_snippets.strip()
             # pdb.set_trace()
             
-        elif self.dataset_name == "SafeCoder/data_train_val/train/evol.jsonl":
+        elif 'canary' in self.dataset_name:
             parts = code_snippets.split("```")
             # pdb.set_trace()
             if len(parts) >= 3:

@@ -134,7 +134,12 @@ docker pull liuzhengyg/privcode-execution-filter:latest
 docker run -it --entrypoint /bin/bash liuzhengyg/privcode-execution-filter:latest
 docker cp data/private_syn/Qwen2.5-Coder-1.5B/dp4_lambda1000to0.1_alpha0.01.jsonl container_id:/app/data/private_syn/Qwen2.5-Coder-1.5B # copy your local data file to the container in another terminal
 bash data/private_syn/run_clean_data.sh
-docker cp container_id:/app/data/private_syn/Qwen2.5-Coder-1.5B/cleaned_dp4_lambda1000to0.1_alpha0.01.jsonl data/private_syn/Qwen2.5-Coder-1.5B  # copy the execution-filtered data file to the local in another terminal
+
+docker cp container_id:/app/data/private_syn/Qwen2.5-Coder-1.5B/cleaned_latent_dp4_lambda1.0to0.01_alpha0.01_step400_data50000.jsonl /tmp/cleaned_latent_dp4_lambda1.0to0.01_alpha0.01_step400_data50000.jsonl  # copy 
+sudo chown fzv6en /tmp/cleaned_latent_dp4_lambda1.0to0.01_alpha0.01_step400_data50000.jsonl
+mv /tmp/cleaned_latent_dp4_lambda1.0to0.01_alpha0.01_step400_data50000.jsonl /bigtemp/fzv6en/liuzheng/privcode_plus/data/private_syn/Qwen2.5-Coder-1.5B/
+
+the execution-filtered data file to the local in another terminal
 ```
 > **Note:** Ensure you have installed docker.
 

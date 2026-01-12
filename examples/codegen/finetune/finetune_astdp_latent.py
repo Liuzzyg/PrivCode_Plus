@@ -97,6 +97,10 @@ def get_args():
     # parser.add_argument("--non_private", type=str, default='y')
     parser.add_argument("--clipping_mode", type=str, default='ghost')
 
+    # Resume from checkpoint
+    parser.add_argument("--resume_from_checkpoint", type=str, default=None,
+                        help="Path to checkpoint to resume training from. If provided, will continue from that checkpoint's step.")
+
     return parser.parse_args()
 
 
@@ -226,7 +230,7 @@ def create_datasets(tokenizer, args):
             data_files=args.dataset_name,
             split=args.split
         )
-        dataset = dataset.train_test_split(train_size=0.8, seed=args.seed)
+        dataset = dataset.train_test_split(test_size=1, seed=args.seed)
         train_data = dataset['train']
         valid_data = dataset['test']
 
@@ -587,7 +591,12 @@ def run_training(args, tokenizer, train_data, val_data, total_train_data_length)
         privacy_engine.attach(optimizer)
 
     print("Training...")
-    trainer.train()
+    # Pass resume_from_checkpoint to trainer.train() if provided
+    if args.resume_from_checkpoint:
+        print(f"Resuming training from checkpoint: {args.resume_from_checkpoint}")
+        trainer.train(model_path=args.resume_from_checkpoint)
+    else:
+        trainer.train()
 
     print("Saving last checkpoint of the model")
     model.save_pretrained(os.path.join(args.output_dir, "final_checkpoint/"))

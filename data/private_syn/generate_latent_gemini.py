@@ -467,41 +467,73 @@ def main(args):
     print("Latent-Conditioned Code Generation and Prompt Extraction")
     print("=" * 80)
 
-    # Step 1: Initialize code generator
-    print("\n[Step 1] Initializing code generator...")
-    # Use the CODE encoder for generation (not the prompt encoder!)
-    latent_encoder_path = os.path.join(args.ckpt, "latent_encoder_code.bin")
-    prefix_decoder_path = os.path.join(args.ckpt, "prefix_decoder.bin")
+    # Check if code snippets already exist
+    code_only_path = args.save_path.replace('.jsonl', '_code.jsonl')
 
-    generator = LatentCodeGenerator(
-        ckpt=args.ckpt,
-        latent_dim=args.latent_dim,
-        latent_encoder_path=latent_encoder_path if os.path.exists(latent_encoder_path) else None,
-        prefix_decoder_path=prefix_decoder_path if os.path.exists(prefix_decoder_path) else None
-    )
+    if os.path.exists(code_only_path):
+        print(f"\n✓ Found existing code snippets at {code_only_path}")
+        print("Skipping code generation, loading existing codes...")
 
-    # Step 2: Generate code from latent variables
-    print(f"\n[Step 2] Generating {args.num_samples} code snippets from latent variables...")
+        with open(code_only_path, 'r', encoding='utf-8') as f:
+            all_generated = [json.loads(line) for line in f]
 
-    all_generated = []
-    num_batches = (args.num_samples + args.batch_size - 1) // args.batch_size
+        # Convert to expected format
+        all_generated = [
+            {
+                'generated_code': sample['solution'],
+                'latent': sample.get('latent', [])
+            }
+            for sample in all_generated
+        ]
+        print(f"Loaded {len(all_generated)} code snippets from existing file")
+    else:
+        # Step 1: Initialize code generator
+        print("\n[Step 1] Initializing code generator...")
+        # Use the CODE encoder for generation (not the prompt encoder!)
+        latent_encoder_path = os.path.join(args.ckpt, "latent_encoder_code.bin")
+        prefix_decoder_path = os.path.join(args.ckpt, "prefix_decoder.bin")
 
-    for batch_idx in tqdm(range(num_batches), desc="Generating code"):
-        batch_size = min(args.batch_size, args.num_samples - len(all_generated))
-        batch_results = generator.generate_from_latent(batch_size)
-        all_generated.extend(batch_results)
+        generator = LatentCodeGenerator(
+            ckpt=args.ckpt,
+            latent_dim=args.latent_dim,
+            latent_encoder_path=latent_encoder_path if os.path.exists(latent_encoder_path) else None,
+            prefix_decoder_path=prefix_decoder_path if os.path.exists(prefix_decoder_path) else None
+        )
 
-    print(f"Generated {len(all_generated)} code snippets")
+        # Step 2: Generate code from latent variables
+        print(f"\n[Step 2] Generating {args.num_samples} code snippets from latent variables...")
 
-    # Release GPU memory from code generator
-    print("\n[Step 3] Releasing code generator from GPU memory...")
-    del generator
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-    print("✓ GPU memory released")
+        all_generated = []
+        num_batches = (args.num_samples + args.batch_size - 1) // args.batch_size
 
-    # Step 4: Extract prompts using Gemini API
-    print("\n[Step 4] Extracting prompts using Gemini API...")
+        for batch_idx in tqdm(range(num_batches), desc="Generating code"):
+            batch_size = min(args.batch_size, args.num_samples - len(all_generated))
+            batch_results = generator.generate_from_latent(batch_size)
+            all_generated.extend(batch_results)
+
+        print(f"Generated {len(all_generated)} code snippets")
+
+        # Save intermediate results (code only)
+        print("\n[Step 3] Saving intermediate code snippets...")
+        code_only_results = [
+            {
+                'solution': sample['generated_code'],
+                'latent': sample['latent']
+            }
+            for sample in all_generated
+        ]
+        save_jsonl(code_only_path, code_only_results)
+        print(f"✓ Saved {len(code_only_results)} code snippets to {code_only_path}")
+
+        # Release GPU memory from code generator
+        print("\n[Step 4] Releasing code generator from GPU memory...")
+        del generator
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        print("✓ GPU memory released")
+
+    # Step 5: Extract prompts using Gemini API
+    print("\n[Step 5] Extracting prompts using Gemini API...")
 
     if args.gemini_api_key:
         extractor = GeminiPromptExtractor(
@@ -538,15 +570,16 @@ def main(args):
             for sample in all_generated
         ]
 
-    # Step 5: Save results
-    print(f"\n[Step 5] Saving {len(final_results)} samples to {args.save_path}...")
+    # Step 6: Save final results
+    print(f"\n[Step 6] Saving {len(final_results)} samples to {args.save_path}...")
     save_jsonl(args.save_path, final_results)
 
     print("\n" + "=" * 80)
     print("Generation complete!")
     print(f"Total samples generated: {len(all_generated)}")
     print(f"Final samples with prompts: {len(final_results)}")
-    print(f"Saved to: {args.save_path}")
+    print(f"Code only saved to: {code_only_path}")
+    print(f"Final data saved to: {args.save_path}")
     print("=" * 80)
 
 

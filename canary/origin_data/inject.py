@@ -1,13 +1,14 @@
 import json
 import random
 import os
+os.environ["HF_HOME"] = "/bigtemp/fzv6en/.cache/huggingface"
 from datasets import load_dataset
 
 # Paths to input and output files
-CANARY_SAMPLES_PATH = "canary/origin_data/canary_samples.jsonl"
+CANARY_SAMPLES_PATH = "canary/origin_data/joint_canary_samples.jsonl"
 DATASET_PATH = "data/canary/OSS-Instruct_PII_dataset/pii_instruction_dataset.jsonl"
 DATASET_REPO = "ZhengLiu33/OSS-Instruct-PII-dataset"
-OUTPUT_PATH_TEMPLATE = "canary/origin_data/pii_instruction_dataset_canary_rep{}.jsonl"
+OUTPUT_PATH_TEMPLATE = "/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_joint_canary_rep{}.jsonl"
 
 # Repetition rates for canary injection
 REPETITION_RATES = [5, 10, 100]

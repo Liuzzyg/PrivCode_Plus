@@ -20,7 +20,7 @@ def main():
     if args.base_model_name_or_path == "Qwen/CodeQwen1.5-7B":
         base_model = AutoModelForCausalLM.from_pretrained(
             args.base_model_name_or_path,
-            cache_dir=".../.cache/huggingface/hub",
+            # cache_dir=".cache/huggingface/hub",
             do_sample=True
             # return_dict=True,
             # torch_dtype=torch.float16 
@@ -30,7 +30,7 @@ def main():
         # pdb.set_trace()
         base_model = AutoModelForCausalLM.from_pretrained(
             args.base_model_name_or_path,
-            cache_dir=".../.cache/huggingface/hub",
+            # cache_dir=".../.cache/huggingface/hub",
             # from_tf=True
             # do_sample=True
             # return_dict=True,

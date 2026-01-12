@@ -1,4 +1,5 @@
 import os
+os.environ["HF_HOME"] = "/bigtemp/fzv6en/.cache/huggingface"
 import glob
 import concurrent.futures
 import csv

@@ -88,18 +88,18 @@ def save_filtered_data(filtered_data, output_file):
 
 
 def main(args):
-    # with open(args.input_path, "r") as f:
-    #     generated_data = [json.loads(line) for line in f]
-
     with open(args.input_path, "r") as f:
-        generated_data = [json.loads(line) for line in f][:100]  
+        generated_data = [json.loads(line) for line in f]
+
+    # with open(args.input_path, "r") as f:
+        # generated_data = [json.loads(line) for line in f][:10]  
 
     num_GPUs = torch.cuda.device_count()
     llm = LLM(
         model=args.round_trip_model, 
         tensor_parallel_size=num_GPUs, 
         gpu_memory_utilization=0.8,
-        download_dir=".../.cache/huggingface/hub"
+        # download_dir=".../.cache/huggingface/hub"
     )
     sampling_params = SamplingParams(max_tokens=args.max_tokens, n=args.generated_num, temperature=args.temperature)
 
