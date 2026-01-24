@@ -73,7 +73,8 @@ class LatentEncoder(nn.Module):
         """
         # Pooling: average over non-masked tokens
         if attention_mask is not None:
-            mask_expanded = attention_mask.unsqueeze(-1).expand(hidden_states.size()).float()
+            # Use hidden_states.dtype to match the model's dtype (bfloat16 or float32)
+            mask_expanded = attention_mask.unsqueeze(-1).expand(hidden_states.size()).to(hidden_states.dtype)
             sum_hidden = torch.sum(hidden_states * mask_expanded, 1)
             sum_mask = torch.clamp(mask_expanded.sum(1), min=1e-9)
             pooled = sum_hidden / sum_mask
@@ -96,18 +97,22 @@ class LatentEncoder(nn.Module):
         else:
             return mu, mu, None
 
-    def sample_prior(self, batch_size, device):
+    def sample_prior(self, batch_size, device, dtype=None):
         """
         Sample from the prior distribution N(0, I).
 
         Args:
             batch_size: Number of samples to generate
             device: Device to create tensors on
+            dtype: Data type for the sampled tensor (default: infer from fc_mu weights)
 
         Returns:
             z: (batch_size, latent_dim) sampled latent variables
         """
-        return torch.randn(batch_size, self.latent_dim, device=device)
+        if dtype is None:
+            # Infer dtype from model parameters
+            dtype = self.fc_mu.weight.dtype
+        return torch.randn(batch_size, self.latent_dim, device=device, dtype=dtype)
 
 
 class LatentConditionedDecoder(nn.Module):

@@ -9,7 +9,7 @@ export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
 MODEL_PATH="Qwen/Qwen2.5-Coder-1.5B"
 
 # Training settings
-MAX_STEPS=400
+MAX_STEPS=80
 # MAX_STEPS=10000
 BATCH_SIZE=4
 GRAD_ACCUM_STEPS=16
@@ -20,8 +20,8 @@ ALPHA=0.01  # main
 MAX_LAMBDAs=(1.0)
 MIN_LAMBDA=0.01
 
-REPs=( 10 100)
-REPs=(5 )
+REPs=(100)
+REPs=(10 )
 
 # DP settings
 TARGET_EPSILONs=(4 )
@@ -33,7 +33,7 @@ USE_LATENT="yes"  # Enable latent variable learning
 
 # Misc settings
 LOG_FREQ=1
-SAVE_FREQ=20
+SAVE_FREQ=10
 
 MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
 
@@ -41,17 +41,16 @@ MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
 for REP in "${REPs[@]}"; do
     for MAX_LAMBDA in "${MAX_LAMBDAs[@]}"; do
         for TARGET_EPSILON in "${TARGET_EPSILONs[@]}"; do
-            DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_canary_rep${REP}.jsonl"
+            DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_joint_canary_rep${REP}.jsonl"
 
-            OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/privacy_sanitizing_latent/${MODEL_NAME}/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to${MIN_LAMBDA}_alpha${ALPHA}_latent${LATENT_DIM}_rep${REP}"
+            OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus/privacy_sanitizing_latent/${MODEL_NAME}/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to${MIN_LAMBDA}_alpha${ALPHA}_latent${LATENT_DIM}_rep${REP}"
 
             # Checkpoint to resume from (if continuing training)
-            RESUME_CHECKPOINT="${OUTPUT_DIR}_merged/checkpoint-100"
+            RESUME_CHECKPOINT="${OUTPUT_DIR}_merged/checkpoint-200"
 
             # Run the finetune script using deepspeed
             deepspeed examples/codegen/finetune/finetune_astdp_latent.py \
                 --model_path $MODEL_PATH \
-                --resume_from_checkpoint $RESUME_CHECKPOINT \
                 --dataset_name $DATASET_NAME \
                 --max_steps $MAX_STEPS \
                 --batch_size $BATCH_SIZE \

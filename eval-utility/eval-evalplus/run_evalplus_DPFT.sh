@@ -1,87 +1,95 @@
 #!/bin/bash
 
-# Define parameters
-gpus=("6" "7")
-# gpus=("0" "1" "2" "3")
-gpus=("1" "2" "3" "4" "5" "6" "7")
-# gpus=("0" "1")
-# gpus=("0" "1" "2" )
+# 指定 Python 路径
+PYTHON="/p/fzv6enresearch/anaconda3/envs/privcode_infer/bin/python"
+export PATH="$(dirname $PYTHON):$PATH"
 
-# MODEL_PATH="deepseek-ai/deepseek-coder-6.7b-base"
-MODEL_PATH="bigcode/starcoder2-3b"
-MODEL_PATH="bigcode/starcoder2-7b"
-MODEL_PATH="Qwen/Qwen2.5-Coder-1.5B"
-# MODEL_PATH="deepseek-ai/deepseek-coder-1.3b-base"
-# MODEL_PATH="Qwen/Qwen2.5-Coder-7B"
+gpus=("0" "1" "2" "3")
+# gpus=("0" "1" "2")
+# gpus=("1" "2")
 
-MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
-dp_epsilons=(1)
-# dp_epsilons=('inf')
+MODEL_PATHs=("Qwen/Qwen2.5-Coder-7B" "deepseek-ai/deepseek-coder-6.7b-base" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b")
+MODEL_PATHs=("deepseek-ai/deepseek-coder-6.7b-base" )
+dp_epsilon=4
 
-# steps=(50 40 30 20 100 10)
-# steps=(40 50 80 100)
-steps=(950 800 600 400)
-steps=(120 100 80)
-steps=(50 60 70)
-steps=(1100 1300 1500 1700 1200 1400 1600 1000)
-steps=(100)
-# steps=(15)
+privacy_sanitizing_step=400
+utility_boosting_steps=(100 200 300 400 500 600 700 800 900)
+
+# round-trip configs
+sim_thresholds=(0.88)
+
+# ast configs
+alphas=(0.01)
+max_lambdas=(1.0)
+
+data_size=50000
 
 # Static parameters
-output_root="generate/evalplus_0.3.1/${MODEL_NAME}/dpbaseline"
 datasets=("humaneval" "mbpp")
 # datasets=("mbpp")
-datasets=("humaneval")
+
+# set chat_model to 'y' means instruction following task, 'n' means code completion task
+chat_model='y'
 
 backend="vllm"
-# backend="hf"
 tp=1
 greedy="--greedy"
 
-max_workers=10
+max_workers=4
 
-# Initialize GPU index
 gpu_index=0
 current_workers=0
 
-# Run evaluation for each combination of dp_epsilon, and step
-for dp_epsilon in "${dp_epsilons[@]}"; do
-  for step in "${steps[@]}"; do
-    for dataset in "${datasets[@]}"; do
-      # Set the output path and checkpoint path based on current parameters
-      # dp baseline
-      checkpoint_path=".../checkpoints_codeonly/magicoder/${MODEL_NAME}/dp${dp_epsilon}_baseline_merged/checkpoint-${step}"
+for sim_threshold in "${sim_thresholds[@]}"; do
+  for alpha in "${alphas[@]}"; do
+    for max_lambda in "${max_lambdas[@]}"; do
+      for utility_boosting_step in "${utility_boosting_steps[@]}"; do
+        for dataset in "${datasets[@]}"; do
+          for MODEL_PATH in "${MODEL_PATHs[@]}"; do
+            MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
+            checkpoint_path="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/DPFT/${MODEL_NAME}/dp${dp_epsilon}_step1000/checkpoint-${utility_boosting_step}_merged"
 
-      # Define the command with parameters for evalplus.evaluate
-      command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} evalplus.evaluate \
-        --model \"${checkpoint_path}\" \
-        --root \"${output_root}\" \
-        --dataset \"${dataset}\" \
-        --backend \"${backend}\" \
-        --tp ${tp} \
-        ${greedy}"
+            if [ "$chat_model" == "y" ]; then
+              output_root="results/DPFT/${MODEL_NAME}/evalplus/instruct"
+              command="$PYTHON -m evalplus.evaluate \
+                --model \"${checkpoint_path}\" \
+                --root \"${output_root}\" \
+                --dataset \"${dataset}\" \
+                --backend \"${backend}\" \
+                --tp ${tp} \
+                ${greedy}"
+            else
+              output_root="results/DPFT/${MODEL_NAME}/evalplus/complete"
+              command="$PYTHON -m evalplus.evaluate \
+                --model \"${checkpoint_path}\" \
+                --root \"${output_root}\" \
+                --dataset \"${dataset}\" \
+                --backend \"${backend}\" \
+                --force-base-prompt \
+                --tp ${tp} \
+                ${greedy}"
+            fi
 
-      # Run command in the background
-      echo "Running on GPU ${gpus[$gpu_index]}: $command"
-      eval $command &
+            echo "Running on GPU ${gpus[$gpu_index]}: $command"
+            CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} eval_cmd="$command"
+            eval $eval_cmd &
 
-      # Increment the GPU index and worker count
-      gpu_index=$(( (gpu_index + 1) % ${#gpus[@]} ))
-      current_workers=$((current_workers + 1))
+            gpu_index=$(( (gpu_index + 1) % ${#gpus[@]} ))
+            current_workers=$((current_workers + 1))
 
-      # If current workers reach max_workers, wait for some to finish
-      if (( current_workers >= max_workers )); then
-        wait -n  # Wait for any background process to complete
-        current_workers=$((current_workers - 1))  # Decrease worker count after a process finishes
-      fi
+            if (( current_workers >= max_workers )); then
+              wait -n
+              current_workers=$((current_workers - 1))
+            fi
 
-      # Sleep to stagger execution slightly if needed
-      sleep 1
+            sleep 1
+          done
+        done
+      done
     done
   done
 done
 
-# Wait for all background processes to complete
 wait
 
 echo "All tasks have completed."

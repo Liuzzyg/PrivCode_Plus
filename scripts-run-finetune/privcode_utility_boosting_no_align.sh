@@ -1,46 +1,56 @@
 #!/bin/bash
 
+export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
+export HF_TOKEN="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"
+
 export CUDA_VISIBLE_DEVICES=0,1,2,3
+# export CUDA_VISIBLE_DEVICES=0,1
+
+PYTHON="/p/fzv6enresearch/anaconda3/envs/privcode/bin/python"
+export PATH="$(dirname $PYTHON):$PATH"
 
 # Script settings
 MODEL_PATHS=("Qwen/Qwen2.5-Coder-7B")
+MODEL_PATHS=("deepseek-ai/deepseek-coder-6.7b-base" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b" "Qwen/Qwen2.5-Coder-7B") 
+# MODEL_PATHS=("google/codegemma-7b")
 MODEL_PATH_STEP1="Qwen/Qwen2.5-Coder-1.5B"
 
 # Training settings
-MAX_GLOBAL_STEPS=2000
+MAX_GLOBAL_STEPS=100
 BATCH_SIZE=4
 GRAD_ACCUM_STEPS=16
 
 # DP settings
 TARGET_EPSILONs=(4)
-NON_PRIVATE="no"
+NON_PRIVATE="y"
 
 # ast settings
-MAX_LAMBDAs=(1000)
+MAX_LAMBDAs=(1.0)
 ALPHAs=(0.01)
-DATA_SIZEs=(55500)
+NUM_SAMPLE=50000
+
+STEPs=(400)
 
 # round-trip settings
-RT_MODEL="Llama-3.1-70B-Instruct"
-SIM_THRESHOLD=0.82
+SIM_THRESHOLD=0.88
 
 # Misc settings
 LOG_FREQ=1
-SAVE_FREQ=100
+SAVE_FREQ=50
 
 for MODEL_PATH in "${MODEL_PATHS[@]}"; do
     for TARGET_EPSILON in "${TARGET_EPSILONs[@]}"; do
         for MAX_LAMBDA in "${MAX_LAMBDAs[@]}"; do
             for ALPHA in "${ALPHAs[@]}"; do
-                for DATA_SIZE in "${DATA_SIZEs[@]}"; do
+                for STEP in "${STEPs[@]}"; do
                     MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
                     MODEL_NAME_STEP1=$(echo $MODEL_PATH_STEP1 | awk -F '/' '{print $NF}')
 
-                    DATASET_NAME="ise-uiuc/Magicoder-OSS-Instruct-75K"
-                    OUTPUT_DIR="checkpoints/${MODEL_NAME}/dp${TARGET_EPSILON}_baseline"
+                    DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/private_syn/${MODEL_NAME_STEP1}/final_latent_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
+                    OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/${MODEL_NAME}/tau${SIM_THRESHOLD}_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}"
 
                     # Run the finetune script using deepspeed
-                    deepspeed examples/codegen/finetune/finetune_step2.py \
+                    $PYTHON -m deepspeed examples/codegen/finetune/finetune_step2.py \
                         --model_path $MODEL_PATH \
                         --dataset_name $DATASET_NAME \
                         --max_steps $MAX_GLOBAL_STEPS \
@@ -51,7 +61,8 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
                         --save_freq $SAVE_FREQ \
                         --target_epsilon $TARGET_EPSILON \
                         --non_private $NON_PRIVATE \
-                        --deepspeed_config examples/codegen/finetune/config_stage2.json
+                        --deepspeed_config examples/codegen/finetune/config_stage2.json \
+                        --output_column_name "generated_solution"
                 done
             done
         done

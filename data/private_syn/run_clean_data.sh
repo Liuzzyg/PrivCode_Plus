@@ -6,7 +6,7 @@ DP_EPSILONs=(4)
 
 MAX_LAMBDAs=(1.0)
 ALPHAs=(0.01)
-STEPs=(100)
+STEPs=(400)
 NUM_SAMPLES=50000
 
 
@@ -14,8 +14,8 @@ for DP_EPSILON in "${DP_EPSILONs[@]}"; do
     for MAX_LAMBDA in "${MAX_LAMBDAs[@]}"; do
         for ALPHA in "${ALPHAs[@]}"; do
             for STEP in "${STEPs[@]}"; do
-                INPUT_PATH="data/private_syn/${MODEL_NAME}/latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}.jsonl"
-                OUTPUT_PATH="data/private_syn/${MODEL_NAME}/cleaned_latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}.jsonl"
+                INPUT_PATH="data/private_syn/${MODEL_NAME}/latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}.jsonl"
+                OUTPUT_PATH="data/private_syn/${MODEL_NAME}/cleaned_latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.Z01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}.jsonl"
 
                 python data/private_syn/exe_clean_data.py \
                                     --input_file "$INPUT_PATH" \

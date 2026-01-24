@@ -13,7 +13,7 @@ EXTRACTOR_MODEL="meta-llama/Llama-3.1-70B-Instruct"
 MAX_LAMBDAs=(1.0)
 ALPHAs=(0.01)
 DP_EPSILONs=(4)
-STEPs=(400 100)
+STEPs=(400 )
 LATENT_DIM=768
 
 # Number of synthetic samples to generate
@@ -24,9 +24,9 @@ for DP_EPSILON in "${DP_EPSILONs[@]}"; do
         for ALPHA in "${ALPHAs[@]}"; do
             for STEP in "${STEPs[@]}"; do
                 # Use merged checkpoint (now contains latent encoder and prefix decoder)
-                CKPT="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/privacy_sanitizing_latent/${MODEL_NAME}/dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_latent${LATENT_DIM}_merged/checkpoint-${STEP}"
-                SAVE_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/data/private_syn/${MODEL_NAME}/latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}.jsonl"
-                
+                CKPT="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/privacy_sanitizing_latent/${MODEL_NAME}/dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_latent${LATENT_DIM}_merged/checkpoint-${STEP}"
+                SAVE_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_plus_new/${MODEL_NAME}/latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}.jsonl"
+
                 python data/private_syn/generate_latent.py \
                     --ckpt "$CKPT" \
                     --save_path "$SAVE_PATH" \

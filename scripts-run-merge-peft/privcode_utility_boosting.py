@@ -12,7 +12,7 @@ gpus = ['0', '1', '2', '3']
 global_dp_epsilons = 4
 
 privacy_sanitizing_steps = [400]
-utility_boosting_steps = [100]
+utility_boosting_steps = [50]
 
 base_models = ["Qwen/Qwen2.5-Coder-7B", "deepseek-ai/deepseek-coder-6.7b-base", "Qwen/CodeQwen1.5-7B", "google/codegemma-7b"]
 base_models = ["google/codegemma-7b"]
@@ -49,8 +49,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
                         for num_sample in num_samples:
                             for base_model in base_models:
                                 model_name = base_model.split("/")[-1]
-                                peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/{model_name}/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.01_alpha{alpha}_step{privacy_sanitizing_step}_data{num_sample}/checkpoint-{utility_boosting_step}'
-                                output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/{model_name}/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.01_alpha{alpha}_step{privacy_sanitizing_step}_data{num_sample}_merged/checkpoint-{utility_boosting_step}'
+                                peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/utility_boosting/{model_name}/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.1_alpha{alpha}_step{privacy_sanitizing_step}_data{num_sample}/checkpoint-{utility_boosting_step}'
+                                output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/utility_boosting/{model_name}/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.1_alpha{alpha}_step{privacy_sanitizing_step}_data{num_sample}_merged/checkpoint-{utility_boosting_step}'
                                 arguments = [
                                     '--base_model_name_or_path', base_model,
                                     '--peft_model_path', peft_model_path,

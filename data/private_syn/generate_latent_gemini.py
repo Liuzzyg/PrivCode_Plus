@@ -62,6 +62,9 @@ class LatentCodeGenerator:
         self.latent_dim = latent_dim
         self.use_transformers = use_transformers or (prefix_decoder_path is not None)
 
+        # Set device early for loading checkpoints
+        self.device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+
         if self.use_transformers:
             # Use transformers for generation (supports inputs_embeds)
             from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -123,9 +126,12 @@ class LatentCodeGenerator:
                 num_layers=2,
                 use_vae=True
             )
-            self.latent_encoder.load_state_dict(torch.load(latent_encoder_path))
+            # Map to current device to handle device mismatch
+            self.latent_encoder.load_state_dict(
+                torch.load(latent_encoder_path, map_location=self.device)
+            )
             self.latent_encoder.eval()
-            self.latent_encoder = self.latent_encoder.cuda()
+            self.latent_encoder = self.latent_encoder.to(self.device)
             print(f"✓ Loaded latent encoder")
         else:
             print("No latent encoder provided, will sample from N(0, I)")

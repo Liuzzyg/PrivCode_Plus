@@ -574,21 +574,85 @@ def run_training(args, tokenizer, train_data, val_data, total_train_data_length)
         )
 
 
-    # Initialize the optimizer
-    params = model.parameters()
+    # ====================================================================
+    # DP-SGD Protection Configuration
+    # ====================================================================
+    # IMPORTANT: Encoders are now registered as submodules of `model`
+    # (see trainer initialization in trainer_deepspeed_astdp_latent.py)
+    #
+    # This means model.parameters() already includes ALL parameters:
+    # - Base LLM (LoRA adapters)
+    # - latent_encoder_code
+    # - latent_encoder_prompt
+    # - prefix_decoder
+    #
+    # We just need to get model.parameters() once - no need to add encoders separately!
+    # ====================================================================
 
+    print("\n" + "="*80)
+    print("CONFIGURING DP-SGD PROTECTION")
+    print("="*80)
+
+    # Get ALL trainable parameters from model
+    # (includes base model + encoders since they're registered as submodules)
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+
+    # Count parameters by module for reporting
+    llm_param_count = sum(p.numel() for n, p in model.named_parameters()
+                          if p.requires_grad and not any(x in n for x in ['latent_encoder', 'prefix_decoder']))
+    print(f"[1/4] LLM parameters:             {llm_param_count:>12,}")
+
+    if args.use_latent.lower() in ['yes', 'y', 'true', '1']:
+        code_param_count = sum(p.numel() for n, p in model.named_parameters()
+                               if p.requires_grad and 'latent_encoder_code' in n)
+        prompt_param_count = sum(p.numel() for n, p in model.named_parameters()
+                                 if p.requires_grad and 'latent_encoder_prompt' in n)
+        decoder_param_count = sum(p.numel() for n, p in model.named_parameters()
+                                  if p.requires_grad and 'prefix_decoder' in n)
+
+        print(f"[2/4] Code Encoder parameters:    {code_param_count:>12,}")
+        print(f"[3/4] Prompt Encoder parameters:  {prompt_param_count:>12,}")
+        print(f"[4/4] Prefix Decoder parameters:  {decoder_param_count:>12,}")
+
+    total_param_count = sum(p.numel() for p in trainable_params)
+    print("-" * 80)
+    print(f"TOTAL parameters to protect:      {total_param_count:>12,}")
+    print("="*80)
+
+    # Initialize optimizer with ALL parameters (no duplicates!)
     optimizer = torch.optim.AdamW(
-        params=params,
+        trainable_params,
         lr=training_args.learning_rate,
         betas=(training_args.adam_beta1, training_args.adam_beta2),
         eps=training_args.adam_epsilon,
     )
     trainer.optimizer = optimizer
 
-    print('privacy_args: ')
+    print('\nPrivacy Configuration:')
     print(json.dumps(privacy_args.__dict__, indent=4))
+
+    # ====================================================================
+    # Attach DP-SGD to Optimizer
+    # ====================================================================
+    # NOTE: The privacy_engine was created with only `model` module
+    # But our optimizer includes encoder parameters too
+    #
+    # The key insight: privacy_engine.attach() works at the optimizer level,
+    # not module level. It will wrap ALL parameters in the optimizer,
+    # including encoders!
+    # ====================================================================
     if not training_args.deepspeed_config:
+        print("\n[DP-SGD] Attaching privacy engine to optimizer...")
         privacy_engine.attach(optimizer)
+        print("✅ DP-SGD attached successfully!")
+        print(f"   - Clipping mode: {privacy_args.clipping_mode}")
+        print(f"   - Max grad norm: {privacy_args.per_example_max_grad_norm}")
+        print(f"   - Target epsilon: {privacy_args.target_epsilon}")
+        print(f"   - Noise multiplier: {privacy_engine.noise_multiplier}")
+        print("="*80 + "\n")
+    else:
+        print("\n⚠️  DeepSpeed mode: Privacy engine will be attached via DeepSpeed")
+        print("="*80 + "\n")
 
     print("Training...")
     # Pass resume_from_checkpoint to trainer.train() if provided

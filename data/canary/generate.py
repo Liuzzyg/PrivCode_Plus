@@ -66,13 +66,10 @@ def main(args):
         "json", 
         data_files=args.dataset_name,
         split=args.split,
-        # use_auth_token=True,
-        num_proc=args.num_workers,
-        cache_dir='.../.cache/huggingface/datasets'
+        num_proc=args.num_workers
     )
-    
     # Split into train and test sets
-    dataset = dataset.train_test_split(test_size=0.999, seed=args.seed)
+    dataset = dataset.train_test_split(test_size=0.99, seed=args.seed)
     # dataset = dataset.train_test_split(test_size=0.001, seed=args.seed)
     test_data = dataset['test']
 
@@ -110,7 +107,7 @@ if __name__ == "__main__":
     # parser.add_argument("--model_path", type=str, default="microsoft/Phi-3.5-mini-instruct")
     parser.add_argument("--ckpt", type=str, default="")
     parser.add_argument("--save_path", type=str, default="")
-    parser.add_argument("--dataset_name", type=str, default="data/pii_dataset/raw_dataset/pii_instruction_dataset_python.jsonl")
+    parser.add_argument("--dataset_name", type=str, default="ZhengLiu33/OSS-Instruct-PII-dataset")
 
     parser.add_argument("--seed", type=int, default=42)
 

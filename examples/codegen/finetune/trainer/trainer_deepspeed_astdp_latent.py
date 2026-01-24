@@ -223,8 +223,19 @@ class Trainer:
             # Get hidden size from model config
             hidden_size = self.model.config.hidden_size if hasattr(self.model, 'config') else 1536
 
+            # ====================================================================
+            # CRITICAL FIX: Register encoders as submodules of self.model
+            # ====================================================================
+            # This is essential for DeepSpeed compatibility!
+            # DeepSpeed calls model.named_parameters() to build parameter→name mapping.
+            # If encoders are separate, DeepSpeed can't find their names → KeyError.
+            #
+            # Solution: Add encoders as attributes of self.model so they appear
+            # in self.model.named_parameters()
+            # ====================================================================
+
             # Code encoder: E_θ(code) → z_code
-            self.latent_encoder_code = LatentEncoder(
+            latent_encoder_code = LatentEncoder(
                 input_dim=hidden_size,
                 latent_dim=latent_dim,
                 num_layers=2,
@@ -233,7 +244,7 @@ class Trainer:
 
             # Prompt encoder: E_φ(prompt) → z_prompt
             # Used only for contrastive learning, not for generation
-            self.latent_encoder_prompt = LatentEncoder(
+            latent_encoder_prompt = LatentEncoder(
                 input_dim=hidden_size,
                 latent_dim=latent_dim,
                 num_layers=2,
@@ -242,22 +253,41 @@ class Trainer:
 
             # Prefix decoder: z → prefix embeddings for LLM conditioning
             from examples.codegen.finetune.latent_encoder import LatentConditionedDecoder
-            self.prefix_decoder = LatentConditionedDecoder(
+            prefix_decoder = LatentConditionedDecoder(
                 latent_dim=latent_dim,
                 hidden_dim=hidden_size,
                 num_prompt_tokens=8  # Number of virtual prefix tokens
             )
 
-            # Move to same device as model
+            # Move to same device and dtype as model
             if self.model is not None:
-                self.latent_encoder_code = self.latent_encoder_code.to(self.model.device)
-                self.latent_encoder_prompt = self.latent_encoder_prompt.to(self.model.device)
-                self.prefix_decoder = self.prefix_decoder.to(self.model.device)
+                # Get model's dtype (likely bfloat16 from DeepSpeed config)
+                model_dtype = next(self.model.parameters()).dtype
+                latent_encoder_code = latent_encoder_code.to(device=self.model.device, dtype=model_dtype)
+                latent_encoder_prompt = latent_encoder_prompt.to(device=self.model.device, dtype=model_dtype)
+                prefix_decoder = prefix_decoder.to(device=self.model.device, dtype=model_dtype)
+
+            # ====================================================================
+            # Register as submodules of self.model (CRITICAL!)
+            # ====================================================================
+            # This makes them appear in self.model.named_parameters()
+            # Format: model.latent_encoder_code.layer.weight, etc.
+            # ====================================================================
+            self.model.latent_encoder_code = latent_encoder_code
+            self.model.latent_encoder_prompt = latent_encoder_prompt
+            self.model.prefix_decoder = prefix_decoder
+
+            # Keep convenience references
+            self.latent_encoder_code = self.model.latent_encoder_code
+            self.latent_encoder_prompt = self.model.latent_encoder_prompt
+            self.prefix_decoder = self.model.prefix_decoder
 
             logger.info(f"Initialized dual latent encoders (code + prompt) with latent_dim={latent_dim}")
             logger.info("Code encoder: VAE with reparameterization")
             logger.info("Prompt encoder: Deterministic (for contrastive learning only)")
             logger.info(f"Prefix decoder: {8} virtual tokens for latent conditioning")
+            logger.info(f"✓ Encoders dtype: {model_dtype} (matching main model)")
+            logger.info("✓ Encoders registered as model submodules (for DeepSpeed compatibility)")
         else:
             self.latent_encoder_code = None
             self.latent_encoder_prompt = None
@@ -469,10 +499,39 @@ class Trainer:
 
         # Data loader and number of training steps
         if self.args.deepspeed_config:
-            # self.model, self.optimizer, train_dataloader, _ = deepspeed.initialize(args=self.args, model=self.model, optimizer=self.optimizer, model_parameters=self.model.parameters(), training_data=self.train_dataset, collate_fn=self.data_collator)
-            # pdb.set_trace()
-            self.model, self.optimizer, _, _ = deepspeed.initialize(args=self.args, model=self.model, optimizer=self.optimizer, model_parameters=self.model.parameters()) #, training_data=self.train_dataset, collate_fn=self.data_collator)
+            # ====================================================================
+            # SOLUTION: Now that encoders are registered as submodules of self.model,
+            # DeepSpeed can find all parameters via model.named_parameters()
+            # ====================================================================
+            # Previously: Encoders were separate → DeepSpeed couldn't find their names → KeyError
+            # Now: Encoders are in model hierarchy → DeepSpeed builds complete param mapping
+            #
+            # The optimizer contains all trainable params (LLM + encoders)
+            # DeepSpeed will match them with names from model.named_parameters()
+            # ====================================================================
 
+            print(f"\n[DeepSpeed] Initializing with encoders as model submodules")
+            print(f"[DeepSpeed] Model now includes: base_model + latent_encoder_code + latent_encoder_prompt + prefix_decoder")
+
+            # DeepSpeed will auto-detect parameters from both model and optimizer
+            self.model, self.optimizer, _, _ = deepspeed.initialize(
+                args=self.args,
+                model=self.model,
+                optimizer=self.optimizer
+                # model_parameters not needed - DeepSpeed uses model.named_parameters()
+            )
+
+            # ====================================================================
+            # CRITICAL: Re-sync encoder references after DeepSpeed wraps the model
+            # ====================================================================
+            # DeepSpeed wraps self.model, so we need to update our encoder references
+            # to point to the wrapped versions
+            # ====================================================================
+            if self.use_latent:
+                self.latent_encoder_code = self.model.module.latent_encoder_code
+                self.latent_encoder_prompt = self.model.module.latent_encoder_prompt
+                self.prefix_decoder = self.model.module.prefix_decoder
+                print("[DeepSpeed] Updated encoder references to wrapped model")
 
             for name, param in self.model.named_parameters():
                 if param.size() == torch.Size([0]):
@@ -1150,6 +1209,9 @@ class Trainer:
             stored_mu_code = mu_code_temp
             stored_logvar_code = logvar_code_temp
 
+            # Store num_prefix_tokens for KL loss alignment
+            stored_num_prefix_tokens = num_prefix_tokens
+
             # Forward pass for teacher model (code only, no prefix)
             with torch.no_grad():
                 outputs_gt = model_pretrain(
@@ -1242,7 +1304,22 @@ class Trainer:
         # if self.global_step < kl_step:
         # Compute KL divergence loss
         logits_gt = outputs_gt.logits[..., :-1, :].contiguous()
-        dp_probs = F.log_softmax(shift_logits, dim=-1)
+
+        # ====================================================================
+        # IMPORTANT FIX: Align dp_probs with teacher logits for KL loss
+        # ====================================================================
+        # In latent mode:
+        #   - shift_logits has shape (batch, prefix_len + code_len - 1, vocab)
+        #   - logits_gt has shape (batch, code_len - 1, vocab)
+        # We need to skip the prefix part of shift_logits to align with logits_gt
+        # ====================================================================
+        if is_latent_mode and 'stored_num_prefix_tokens' in locals():
+            # Skip prefix tokens in dp model logits to align with teacher
+            dp_logits_for_kl = shift_logits[:, stored_num_prefix_tokens:, :]
+        else:
+            dp_logits_for_kl = shift_logits
+
+        dp_probs = F.log_softmax(dp_logits_for_kl, dim=-1)
         non_dp_probs = F.softmax(logits_gt, dim=-1)
 
         # Get input_ids for KL loss computation
@@ -1445,8 +1522,29 @@ class Trainer:
         
         # pdb.set_trace()
 
-        self.model.save_pretrained(output_dir)  # Find the models in `train_dir/checkpoint-k/pytorch_model.bin`
-        # pdb.set_trace()
+        # ====================================================================
+        # Checkpoint Saving Strategy
+        # ====================================================================
+        # IMPORTANT: self.model is PeftModel, which ONLY saves LoRA adapters!
+        #
+        # PeftModel.save_pretrained() saves:
+        #   - adapter_model.safetensors (LoRA weights only, ~70MB)
+        #   - adapter_config.json
+        #
+        # It does NOT save:
+        #   - Base model weights (shared, not duplicated)
+        #   - Latent encoders (even though registered as submodules)
+        #   - Prefix decoder (even though registered as submodule)
+        #
+        # Why encoders not saved despite being submodules?
+        #   → PeftModel only extracts parameters with 'lora_' in their names
+        #   → Our encoders don't have 'lora_' prefix, so they're skipped
+        #
+        # Therefore, we MUST save encoders separately below (NOT duplication!)
+        # ====================================================================
+
+        self.model.save_pretrained(output_dir)  # Saves LoRA adapters only
+
         if self.tokenizer is not None:
             self.tokenizer.save_pretrained(output_dir)
 
@@ -1454,21 +1552,25 @@ class Trainer:
         torch.save(self.args, os.path.join(output_dir, "training_args.bin"))
         torch.save(self.privacy_args, os.path.join(output_dir, "privacy_args.bin"))
 
-        # Save latent encoders and prefix decoder if they exist
+        # Save latent encoders and prefix decoder as separate files
+        # This is the ONLY place they are saved (not a duplication)
         if self.use_latent:
-            if self.latent_encoder_code is not None:
+            # Get the unwrapped model (in case of DeepSpeed wrapping)
+            unwrapped_model = self.model.module if hasattr(self.model, 'module') else self.model
+
+            if hasattr(unwrapped_model, 'latent_encoder_code') and unwrapped_model.latent_encoder_code is not None:
                 latent_encoder_code_path = os.path.join(output_dir, "latent_encoder_code.bin")
-                torch.save(self.latent_encoder_code.state_dict(), latent_encoder_code_path)
+                torch.save(unwrapped_model.latent_encoder_code.state_dict(), latent_encoder_code_path)
                 logger.info(f"Saved code latent encoder to {latent_encoder_code_path}")
 
-            if self.latent_encoder_prompt is not None:
+            if hasattr(unwrapped_model, 'latent_encoder_prompt') and unwrapped_model.latent_encoder_prompt is not None:
                 latent_encoder_prompt_path = os.path.join(output_dir, "latent_encoder_prompt.bin")
-                torch.save(self.latent_encoder_prompt.state_dict(), latent_encoder_prompt_path)
+                torch.save(unwrapped_model.latent_encoder_prompt.state_dict(), latent_encoder_prompt_path)
                 logger.info(f"Saved prompt latent encoder to {latent_encoder_prompt_path}")
 
-            if self.prefix_decoder is not None:
+            if hasattr(unwrapped_model, 'prefix_decoder') and unwrapped_model.prefix_decoder is not None:
                 prefix_decoder_path = os.path.join(output_dir, "prefix_decoder.bin")
-                torch.save(self.prefix_decoder.state_dict(), prefix_decoder_path)
+                torch.save(unwrapped_model.prefix_decoder.state_dict(), prefix_decoder_path)
                 logger.info(f"Saved prefix decoder to {prefix_decoder_path}")
 
         json.dump(

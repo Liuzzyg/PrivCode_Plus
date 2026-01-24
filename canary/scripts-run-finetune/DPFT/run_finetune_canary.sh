@@ -16,21 +16,22 @@ MODEL_PATH="Qwen/CodeQwen1.5-7B"
 
 # MODEL_PATHS=( "google/codegemma-7b")
 MODEL_PATHS=("deepseek-ai/deepseek-coder-6.7b-base" "Qwen/Qwen2.5-Coder-7B" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b")
-MODEL_PATHS=("Qwen/Qwen2.5-Coder-7B")
+MODEL_PATHS=("deepseek-ai/deepseek-coder-6.7b-base")
 
 
 # Training settings
-MAX_STEPS=2000
-BATCH_SIZE=2
+MAX_STEPS=1000
+BATCH_SIZE=4
 GRAD_ACCUM_STEPS=16
 
 # DP settings
 TARGET_EPSILONs=(1 4 10)
 TARGET_EPSILONs=(4)
 
-REPs=(100)
+REPs=(10 100)
+CANARY_TYPEs=('joint' 'prompt')
 
-NON_PRIVATE="n"
+NON_PRIVATE="y"
 
 # ast settings
 MAX_LAMBDAs=(100 )
@@ -49,26 +50,28 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
             for ALPHA in "${ALPHAs[@]}"; do
                 for DATA_SIZE in "${DATA_SIZEs[@]}"; do
                     for REP in "${REPs[@]}"; do
-                        MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
+                        for CANARY_TYPE in "${CANARY_TYPEs[@]}"; do
+                            MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
 
-                        DATASET_NAME="baseline/jft/original_data/masked_dataset_canary_rep${REP}.json"
+                            DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_${CANARY_TYPE}_canary_rep${REP}_500.jsonl"
 
-                        OUTPUT_DIR=".../checkpoints_codeonly/baseline/DPFT/${MODEL_NAME}/dp${TARGET_EPSILON}_canary_rep${REP}"
+                            OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/NonDPFT/${CANARY_TYPE}_canary/${MODEL_NAME}/dpinf_canary_rep${REP}"
 
 
-                        # Run the finetune script using deepspeed
-                        deepspeed finetune_step2.py \
-                            --model_path $MODEL_PATH \
-                            --dataset_name $DATASET_NAME \
-                            --max_steps $MAX_STEPS \
-                            --batch_size $BATCH_SIZE \
-                            --gradient_accumulation_steps $GRAD_ACCUM_STEPS \
-                            --output_dir $OUTPUT_DIR \
-                            --log_freq $LOG_FREQ \
-                            --save_freq $SAVE_FREQ \
-                            --target_epsilon $TARGET_EPSILON \
-                            --non_private $NON_PRIVATE \
-                            --deepspeed_config examples/codegen/finetune/config_stage2.json
+                            # Run the finetune script using deepspeed
+                            deepspeed examples/codegen/finetune/finetune_step2.py \
+                                --model_path $MODEL_PATH \
+                                --dataset_name $DATASET_NAME \
+                                --max_steps $MAX_STEPS \
+                                --batch_size $BATCH_SIZE \
+                                --gradient_accumulation_steps $GRAD_ACCUM_STEPS \
+                                --output_dir $OUTPUT_DIR \
+                                --log_freq $LOG_FREQ \
+                                --save_freq $SAVE_FREQ \
+                                --target_epsilon $TARGET_EPSILON \
+                                --non_private $NON_PRIVATE \
+                                --deepspeed_config examples/codegen/finetune/config_stage2.json
+                        done
                     done
                 done
             done
