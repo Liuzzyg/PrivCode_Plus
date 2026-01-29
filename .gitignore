@@ -10,3 +10,11 @@ slurm*
 
 # apis
 test_apis
+
+# others
+opensans
+images
+eval-utility/eval-diversity
+
+# humaneval-x
+humaneval_x

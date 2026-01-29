@@ -13,10 +13,16 @@ import numpy as np
 import torch
 from sklearn.manifold import TSNE
 import matplotlib.pyplot as plt
+import matplotlib.font_manager as fm
 from datasets import load_dataset
 from transformers import AutoTokenizer, AutoModel
 from tqdm import tqdm
 import argparse
+
+# ============================================================================
+# Font Configuration - Use Nimbus Roman (Times New Roman compatible)
+# ============================================================================
+plt.rcParams['font.family'] = 'Nimbus Roman'
 
 
 # ============================================================================
@@ -43,6 +49,8 @@ TSNE_RANDOM_STATE = 42
 
 OUTPUT_DIR = "/p/fzv6enresearch/liuzheng/privcode_plus/eval-utility/eval-diversity/figures"
 OUTPUT_FILENAME = f"tsne_code_only_num{N_SAMPLES}_seed{RANDOM_SEED}.pdf"
+
+EMBED_CACHE_DIR = "/p/fzv6enresearch/liuzheng/privcode_plus/eval-utility/eval-diversity/embeddings"
 
 
 # ============================================================================
@@ -147,6 +155,39 @@ def get_embeddings(texts, model, tokenizer, device, batch_size=16):
     return np.vstack(all_embeddings)
 
 
+def get_embeddings_with_cache(
+    texts,
+    cache_name,
+    model,
+    tokenizer,
+    device,
+    batch_size=16
+):
+    """
+    Compute embeddings with disk cache.
+    If cache exists, load directly; otherwise compute and save.
+    """
+    os.makedirs(EMBED_CACHE_DIR, exist_ok=True)
+    cache_path = os.path.join(EMBED_CACHE_DIR, f"{cache_name}.npy")
+
+    if os.path.exists(cache_path):
+        print(f"[CACHE HIT] Loading embeddings from {cache_path}")
+        return np.load(cache_path)
+
+    print(f"[CACHE MISS] Computing embeddings for {cache_name}")
+    embeddings = get_embeddings(
+        texts,
+        model,
+        tokenizer,
+        device,
+        batch_size=batch_size
+    )
+    np.save(cache_path, embeddings)
+    print(f"[CACHE SAVED] Embeddings saved to {cache_path}")
+    return embeddings
+
+
+
 def run_tsne(embeddings_dict):
     all_embeddings = []
     for embeds in embeddings_dict.values():
@@ -175,46 +216,84 @@ def run_tsne(embeddings_dict):
 
 
 def plot_tsne_two_panels(tsne_left, tsne_right, output_path):
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 5), dpi=800)
 
     colors = {
-        'Original': '#2ecc71',
-        'PrivCode': '#3498db',
-        'PrivCode_uncond': '#e74c3c',
-        'PrivCode++': '#9b59b6',
+        'Original': "#CEA2F2",
+        'PrivCode': '#9DDBEE',
+        'PC-Uncond': "#EC8973",
+        'PrivCode++': "#F5C055",
     }
 
-    markers = {
-        'Original': 'o',
-        'PrivCode': 's',
-        'PrivCode_uncond': '^',
-        'PrivCode++': 'd',
-    }
-
-    ax1.set_title('(a) Original vs PrivCode vs PrivCode_uncond', fontweight='bold')
+    # =========================
+    # (a) Left panel
+    # =========================
     for name, coords in tsne_left.items():
-        ax1.scatter(coords[:, 0], coords[:, 1],
-                    c=colors[name], marker=markers[name],
-                    label=name, alpha=0.7, s=50,
-                    edgecolors='white', linewidth=0.5)
-    ax1.legend()
-    ax1.grid(True, alpha=0.3)
+        ax1.scatter(
+            coords[:, 0],
+            coords[:, 1],
+            c=colors[name],
+            label=name,
+            s=20,
+            alpha=0.5
+        )
 
-    ax2.set_title('(b) Original vs PrivCode vs PrivCode++', fontweight='bold')
+    ax1.set_title(
+        'PC-Uncond',
+        fontsize=26,
+        fontweight='bold'
+    )
+    ax1.set_xlabel('')
+    ax1.set_ylabel('')
+    ax1.set_xticks([])
+    ax1.set_yticks([])
+    ax1.legend(
+        fontsize=17,
+        title_fontsize=14,
+        handlelength=0.5,
+        handleheight=0.5,
+        markerscale=2.5,
+        labelspacing=0.3
+    )
+
+    # =========================
+    # (b) Right panel
+    # =========================
     for name, coords in tsne_right.items():
-        ax2.scatter(coords[:, 0], coords[:, 1],
-                    c=colors[name], marker=markers[name],
-                    label=name, alpha=0.7, s=50,
-                    edgecolors='white', linewidth=0.5)
-    ax2.legend()
-    ax2.grid(True, alpha=0.3)
+        ax2.scatter(
+            coords[:, 0],
+            coords[:, 1],
+            c=colors[name],
+            label=name,
+            s=20,
+            alpha=0.5
+        )
+
+    ax2.set_title(
+        'PrivCode++',
+        fontsize=26,
+        fontweight='bold'
+    )
+    ax2.set_xlabel('')
+    ax2.set_ylabel('')
+    ax2.set_xticks([])
+    ax2.set_yticks([])
+    ax2.legend(
+        fontsize=17,
+        title_fontsize=14,
+        handlelength=0.5,
+        handleheight=0.5,
+        markerscale=2.5,
+        labelspacing=0.3
+    )
 
     plt.tight_layout()
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    plt.savefig(output_path, dpi=300, bbox_inches='tight')
-    plt.savefig(output_path.replace('.pdf', '.png'), dpi=300, bbox_inches='tight')
+    plt.savefig(output_path, bbox_inches='tight')
+    plt.savefig(output_path.replace('.pdf', '.png'), bbox_inches='tight')
     print(f"Figure saved to: {output_path}")
-    plt.show()
+    plt.close()
+
 
 
 # ============================================================================
@@ -233,15 +312,43 @@ def main():
     privcode_uncond = load_jsonl_solutions(PRIVCODE_UNCOND_DATA_PATH, N_SAMPLES, RANDOM_SEED)
     privcode_plus = load_jsonl_solutions(PRIVCODE_PLUS_DATA_PATH, N_SAMPLES, RANDOM_SEED)
 
-    original_emb = get_embeddings(original, model, tokenizer, device)
-    privcode_emb = get_embeddings(privcode, model, tokenizer, device)
-    uncond_emb = get_embeddings(privcode_uncond, model, tokenizer, device)
-    plus_emb = get_embeddings(privcode_plus, model, tokenizer, device)
+    original_emb = get_embeddings_with_cache(
+        original,
+        cache_name=f"original_{N_SAMPLES}_seed{RANDOM_SEED}",
+        model=model,
+        tokenizer=tokenizer,
+        device=device
+    )
+
+    privcode_emb = get_embeddings_with_cache(
+        privcode,
+        cache_name=f"privcode_{N_SAMPLES}_seed{RANDOM_SEED}",
+        model=model,
+        tokenizer=tokenizer,
+        device=device
+    )
+
+    uncond_emb = get_embeddings_with_cache(
+        privcode_uncond,
+        cache_name=f"privcode_uncond_{N_SAMPLES}_seed{RANDOM_SEED}",
+        model=model,
+        tokenizer=tokenizer,
+        device=device
+    )
+
+    plus_emb = get_embeddings_with_cache(
+        privcode_plus,
+        cache_name=f"privcode_plus_{N_SAMPLES}_seed{RANDOM_SEED}",
+        model=model,
+        tokenizer=tokenizer,
+        device=device
+    )
+
 
     tsne_left = run_tsne({
         'Original': original_emb,
         'PrivCode': privcode_emb,
-        'PrivCode_uncond': uncond_emb
+        'PC-Uncond': uncond_emb
     })
 
     tsne_right = run_tsne({

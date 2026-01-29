@@ -1,8 +1,8 @@
 #!/bin/bash
 
-gpus=("0" "1")
+gpus=("0" "1" "2")
 
-MODEL_PATHs=( "Qwen/Qwen2.5-Coder-7B" )
+MODEL_PATHs=("deepseek-ai/deepseek-coder-6.7b-base" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b" "Qwen/Qwen2.5-Coder-7B") 
 dp_epsilons=(4)
 steps=(100)
 
@@ -12,7 +12,7 @@ sim_thresholds=(0.88)
 
 # ast configs
 alpha=0.01
-max_lambdas=(1000)
+max_lambdas=(10.0)
 
 # Static parameters
 datasets=("full" "hard")
@@ -26,7 +26,7 @@ BATCH_SIZE=1
 greedy="--greedy"
 resume="--resume"
 
-max_workers=2
+max_workers=3
 
 gpu_index=0
 current_workers=0
@@ -39,8 +39,8 @@ for MODEL_PATH in "${MODEL_PATHs[@]}"; do
           for sim_threshold in "${sim_thresholds[@]}"; do
             for max_lambda in "${max_lambdas[@]}"; do
               MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
-              output_root="results/privcode/${MODEL_NAME}/bigcodebench/${split}/${dataset}"
-              checkpoint_path="checkpoints/privcode/utility_boosting/${MODEL_NAME}/${round_trip_model}_tau${sim_threshold}/dp${dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_merged/checkpoint-${step}"
+              output_root="results/privcode_uncond_0/${MODEL_NAME}/bigcodebench/${split}/${dataset}"
+              checkpoint_path="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_uncond_0/utility_boosting/${MODEL_NAME}/tau${sim_threshold}_dp${dp_epsilon}_lambda${max_lambda}to1.0_alpha${alpha}_step400_data50000_merged/checkpoint-${step}"
           
               command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} bigcodebench.generate \
                 --model \"${checkpoint_path}\" \

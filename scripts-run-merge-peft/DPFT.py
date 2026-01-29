@@ -11,7 +11,7 @@ gpus = ['0', '1', '2']
 
 dp_epsilons = [4]
 
-steps = [100, 200, 300, 400, 500, 600, 700, 800, 900]
+steps = [100, 200, 300, 400, 500, 600, 700, 800]
 base_models = [
                 "deepseek-ai/deepseek-coder-6.7b-base", 
             #    "google/codegemma-7b", 
@@ -38,8 +38,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         for step in steps:
             for base_model in base_models:
                 model_name = base_model.split("/")[-1]
-                peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/DPFT/{model_name}/dp{dp_epsilon}_step1000/checkpoint-{step}'
-                output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/DPFT/{model_name}/dp{dp_epsilon}_step1000/checkpoint-{step}_merged'
+                peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/DPFT_new_new_new/{model_name}/dp{dp_epsilon}_step2000/checkpoint-{step}'
+                output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/DPFT_new_new_new/{model_name}/dp{dp_epsilon}_step2000/checkpoint-{step}_merged'
 
                 arguments = [
                     '--base_model_name_or_path', base_model,

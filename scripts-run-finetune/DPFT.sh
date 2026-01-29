@@ -17,12 +17,12 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3
 export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
 
 # Script settings
-MODEL_PATHs="Qwen/Qwen2.5-Coder-1.5B"
+MODEL_PATHs=("deepseek-ai/deepseek-coder-6.7b-base" "Qwen/Qwen2.5-Coder-7B" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b")
 DATASET_NAME="ise-uiuc/Magicoder-OSS-Instruct-75K"
 
 # Training settings
-MAX_GLOBAL_STEPS=400
-BATCH_SIZE=4
+MAX_GLOBAL_STEPS=2000
+BATCH_SIZE=2
 GRAD_ACCUM_STEPS=16
 
 # DP settings
@@ -37,7 +37,7 @@ SAVE_FREQ=50
 for TARGET_EPSILON in "${TARGET_EPSILONs[@]}"; do
     for MODEL_PATH in "${MODEL_PATHs[@]}"; do
         MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
-        OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/DPFT/${MODEL_NAME}/dp${TARGET_EPSILON}_step${MAX_GLOBAL_STEPS}"
+        OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/DPFT_new_new_new/${MODEL_NAME}/dp${TARGET_EPSILON}_step${MAX_GLOBAL_STEPS}"
 
         echo "======================================================================"
         echo "Starting DPFT Baseline training"
@@ -53,7 +53,7 @@ for TARGET_EPSILON in "${TARGET_EPSILONs[@]}"; do
         echo "======================================================================"
 
         # Run the finetune script using deepspeed
-        deepspeed examples/codegen/finetune/finetune_dpft.py \
+        /p/fzv6enresearch/anaconda3/envs/privcode/bin/deepspeed examples/codegen/finetune/finetune_dpft.py \
             --model_path $MODEL_PATH \
             --dataset_name $DATASET_NAME \
             --max_steps $MAX_GLOBAL_STEPS \

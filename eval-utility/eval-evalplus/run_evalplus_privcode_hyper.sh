@@ -1,140 +1,85 @@
 #!/bin/bash
 
-# Define parameters
-# gpus=("4" "5" "6" "7")
-gpus=("0" "1" "2" "3" )
-gpus=("1")
-# gpus=("2" "3" "4" "5" "6" "7")
-# gpus=("4" "5")
-# gpus=("0"  )
+gpus=("0" "1" "2" "3")
+gpus=("1" "2")
+# gpus=("2")
 
-MODEL_PATH="deepseek-ai/deepseek-coder-6.7b-base"
-# MODEL_PATH="bigcode/starcoder2-3b"
-# MODEL_PATH="bigcode/starcoder2-7b"
-# MODEL_PATH="Qwen/Qwen2.5-Coder-1.5B"
-# MODEL_PATH="deepseek-ai/deepseek-coder-1.3b-base"
-# MODEL_PATH="Qwen/Qwen2.5-Coder-7B"
-# MODEL_PATH="google/codegemma-7b"
+MODEL_PATHs=("Qwen/Qwen2.5-Coder-7B" "deepseek-ai/deepseek-coder-6.7b-base" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b")
+# MODEL_PATHs=("google/codegemma-7b" )
+dp_epsilon=4
 
-MODEL_PATHS=("google/codegemma-7b"  )
-MODEL_PATHS=("Qwen/CodeQwen1.5-7B")
-# MODEL_PATHS=("Qwen/Qwen2.5-Coder-7B" )
-# MODEL_PATHS=("deepseek-ai/deepseek-coder-6.7b-base" "Qwen/Qwen2.5-Coder-7B" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b")
-
-global_dp_epsilon=10
-dp_epsilons=(4)
-dp_epsilons=('inf')
-
-steps=(2000)
-steps=(100 200)
-# steps=(200)
-steps=(100 )
-# steps=(50 )
+privacy_sanitizing_step=400
+utility_boosting_steps=(100)
 
 # round-trip configs
-round_trip_model="Llama-3.1-70B-Instruct"
 sim_thresholds=(0.88)
 
 # ast configs
 alphas=(0.01)
-max_lambdas=(
-            # 1 
-            1000 
-            # 100000
-            )
+max_lambdas=(1.0)
 
-# data size
-data_sizes=(55500)
+data_size=50000
 
 # Static parameters
 datasets=("humaneval" "mbpp")
-datasets=("mbpp")
-# datasets=("humaneval")
+# datasets=("mbpp")
 
-is_baseline='no'
+# set chat_model to 'y' means instruction following task, 'n' means code completion task
+chat_model='n'
 
 backend="vllm"
-# backend="hf"
 tp=1
 greedy="--greedy"
 
-max_workers=4
+latent_dims=(256 2048)
 
-chat_model='y'
-chat_model='n'
+max_workers=2
 
-# Initialize GPU index
 gpu_index=0
 current_workers=0
 
-# Run evaluation for each combination of dp_epsilon, and step
-for dataset in "${datasets[@]}"; do
-  for MODEL_PATH in "${MODEL_PATHS[@]}"; do
-    for dp_epsilon in "${dp_epsilons[@]}"; do
-      for sim_threshold in "${sim_thresholds[@]}"; do
-        for alpha in "${alphas[@]}"; do
-          for max_lambda in "${max_lambdas[@]}"; do
-            for data_size in "${data_sizes[@]}"; do
-              for step in "${steps[@]}"; do
-              
-                MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
+for sim_threshold in "${sim_thresholds[@]}"; do
+  for alpha in "${alphas[@]}"; do
+    for max_lambda in "${max_lambdas[@]}"; do
+      for utility_boosting_step in "${utility_boosting_steps[@]}"; do
+        for dataset in "${datasets[@]}"; do
+          for MODEL_PATH in "${MODEL_PATHs[@]}"; do
+            for latent_dim in "${latent_dims[@]}"; do
+              MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
+              checkpoint_path="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/utility_boosting/${MODEL_NAME}/tau${sim_threshold}_dp${dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_latent${latent_dim}_step${privacy_sanitizing_step}_data${data_size}_merged/checkpoint-${utility_boosting_step}"
+              if [ "$chat_model" == "y" ]; then
+                output_root="results/privcode_plus_new/${MODEL_NAME}/evalplus/instruct"
+                command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} evalplus.evaluate \
+                  --model \"${checkpoint_path}\" \
+                  --root \"${output_root}\" \
+                  --dataset \"${dataset}\" \
+                  --backend \"${backend}\" \
+                  --tp ${tp} \
+                  ${greedy}"
+              else
+                output_root="results/privcode_plus_new/${MODEL_NAME}/evalplus/complete"
+                command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} evalplus.evaluate \
+                  --model \"${checkpoint_path}\" \
+                  --root \"${output_root}\" \
+                  --dataset \"${dataset}\" \
+                  --backend \"${backend}\" \
+                  --force-base-prompt \
+                  --tp ${tp} \
+                  ${greedy}"
+              fi
 
-                if [ "$chat_model" == "y" ]; then
-                    output_root="generate/evalplus_0.3.1/hyper_parameter_analysis/epsilon/chat/${MODEL_NAME}"
-                else
-                    output_root="generate/evalplus_0.3.1/hyper_parameter_analysis/epsilon/completion/${MODEL_NAME}"
-                fi
-                
-                # Set the output path and checkpoint path based on current parameters
-                # dp baseline
-                if [ "$dp_epsilon" == "inf" ]; then
-                    if [ "$is_baseline" == "no" ]; then
-                        checkpoint_path=".../checkpoints_codeonly/hyper_parameter_analysis/step2_promptsim_${round_trip_model}_tau${sim_threshold}/${MODEL_NAME}_dp${global_dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_datasize${data_size}/privsyn_merged/checkpoint-${step}"
-                    else 
-                        checkpoint_path=".../checkpoints_codeonly/hyper_parameter_analysis/step2_promptsim_${round_trip_model}_tau${sim_threshold}/${MODEL_NAME}_dp${global_dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_datasize${data_size}/dp${dp_epsilon}_baseline_merged/checkpoint-${step}"
-                    fi
-                else
-                    checkpoint_path=".../checkpoints_codeonly/hyper_parameter_analysis/step2_promptsim_${round_trip_model}_tau${sim_threshold}/${MODEL_NAME}_dp${global_dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_datasize${data_size}/dp${dp_epsilon}_baseline_merged/checkpoint-${step}"
-                fi
+              echo "Running on GPU ${gpus[$gpu_index]}: $command"
+              eval $command &
 
-                # Define the command with parameters for evalplus.evaluate
-                if [ "$chat_model" == "y" ]; then
-                    command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} evalplus.evaluate \
-                      --model \"${checkpoint_path}\" \
-                      --root \"${output_root}\" \
-                      --dataset \"${dataset}\" \
-                      --backend \"${backend}\" \
-                      --tp ${tp} \
-                      ${greedy}"
-                else
-                    command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} evalplus.evaluate \
-                      --model \"${checkpoint_path}\" \
-                      --root \"${output_root}\" \
-                      --dataset \"${dataset}\" \
-                      --backend \"${backend}\" \
-                      --tp ${tp} \
-                      --force-base-prompt \
-                      ${greedy}"
-                fi
+              gpu_index=$(( (gpu_index + 1) % ${#gpus[@]} ))
+              current_workers=$((current_workers + 1))
 
-                # Run command in the background
-                echo "Running on GPU ${gpus[$gpu_index]}: $command"
-                eval $command &
+              if (( current_workers >= max_workers )); then
+                wait -n
+                current_workers=$((current_workers - 1))
+              fi
 
-                # Increment the GPU index and worker count
-                gpu_index=$(( (gpu_index + 1) % ${#gpus[@]} ))
-                current_workers=$((current_workers + 1))
-
-                # If current workers reach max_workers, wait for some to finish
-                if (( current_workers >= max_workers )); then
-                  wait -n  # Wait for any background process to complete
-                  current_workers=$((current_workers - 1))  # Decrease worker count after a process finishes
-                fi
-
-                # Sleep to stagger execution slightly if needed
-                sleep 1
-
-              done
+              sleep 1
             done
           done
         done
@@ -143,7 +88,6 @@ for dataset in "${datasets[@]}"; do
   done
 done
 
-# Wait for all background processes to complete
 wait
 
 echo "All tasks have completed."

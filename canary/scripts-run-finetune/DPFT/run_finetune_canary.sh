@@ -21,7 +21,7 @@ MODEL_PATHS=("deepseek-ai/deepseek-coder-6.7b-base")
 
 # Training settings
 MAX_STEPS=1000
-BATCH_SIZE=4
+BATCH_SIZE=2
 GRAD_ACCUM_STEPS=16
 
 # DP settings
@@ -30,6 +30,7 @@ TARGET_EPSILONs=(4)
 
 REPs=(10 100)
 CANARY_TYPEs=('joint' 'prompt')
+CANARY_TYPEs=('joint')
 
 NON_PRIVATE="y"
 

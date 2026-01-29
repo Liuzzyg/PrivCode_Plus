@@ -46,11 +46,11 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
                     MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
                     MODEL_NAME_STEP1=$(echo $MODEL_PATH_STEP1 | awk -F '/' '{print $NF}')
 
-                    DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/private_syn/${MODEL_NAME_STEP1}/final_latent_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
-                    OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/${MODEL_NAME}/tau${SIM_THRESHOLD}_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}"
+                    DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_plus_new_ablation/no_align/${MODEL_NAME_STEP1}/latent_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
+                    OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new_ablation/no_align/utility_boosting/${MODEL_NAME}/tau${SIM_THRESHOLD}_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}"
 
                     # Run the finetune script using deepspeed
-                    $PYTHON -m deepspeed examples/codegen/finetune/finetune_step2.py \
+                    deepspeed examples/codegen/finetune/finetune_step2.py \
                         --model_path $MODEL_PATH \
                         --dataset_name $DATASET_NAME \
                         --max_steps $MAX_GLOBAL_STEPS \
@@ -61,8 +61,7 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
                         --save_freq $SAVE_FREQ \
                         --target_epsilon $TARGET_EPSILON \
                         --non_private $NON_PRIVATE \
-                        --deepspeed_config examples/codegen/finetune/config_stage2.json \
-                        --output_column_name "generated_solution"
+                        --deepspeed_config examples/codegen/finetune/config_stage2.json 
                 done
             done
         done
