@@ -9,6 +9,7 @@
 # ====================================================================
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
+# export CUDA_VISIBLE_DEVICES=0
 
 export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
 

@@ -131,7 +131,7 @@ def create_datasets(tokenizer, args):
             streaming=args.streaming,
             # cache_dir='/bigtemp/fzv6en/.cache/huggingface/datasets'
         )
-        dataset = dataset.train_test_split(test_size=0.001, seed=args.seed)
+        dataset = dataset.train_test_split(test_size=0.601933, seed=args.seed)
         train_data = dataset['train']
         valid_data = dataset['test']
 

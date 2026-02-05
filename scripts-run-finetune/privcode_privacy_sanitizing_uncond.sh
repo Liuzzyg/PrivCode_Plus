@@ -10,7 +10,6 @@
 # ============================================================================
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-
 export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
 
 # Script settings
