@@ -107,7 +107,7 @@ if __name__ == "__main__":
     # parser.add_argument("--model_path", type=str, default="microsoft/Phi-3.5-mini-instruct")
     parser.add_argument("--ckpt", type=str, default="")
     parser.add_argument("--save_path", type=str, default="")
-    parser.add_argument("--dataset_name", type=str, default="ZhengLiu33/OSS-Instruct-PII-dataset")
+    parser.add_argument("--dataset_name", type=str, default="")
 
     parser.add_argument("--seed", type=int, default=42)
 

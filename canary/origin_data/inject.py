@@ -1,17 +1,18 @@
 import json
 import random
 import os
-os.environ["HF_HOME"] = "/bigtemp/fzv6en/.cache/huggingface"
 from datasets import load_dataset
 
 # Paths to input and output files
 CANARY_SAMPLES_PATH = "canary/origin_data/joint_canary_samples.jsonl"
 DATASET_PATH = "data/canary/OSS-Instruct_PII_dataset/pii_instruction_dataset.jsonl"
-DATASET_REPO = "ZhengLiu33/OSS-Instruct-PII-dataset"
-OUTPUT_PATH_TEMPLATE = "/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_joint_canary_rep{}.jsonl"
+OUTPUT_PATH_TEMPLATE = "data/canary/origin_data/pii_instruction_dataset_joint_canary_rep{}_500.jsonl"
 
 # Repetition rates for canary injection
 REPETITION_RATES = [5, 10, 100]
+
+SUBSAMPLE_SIZE = 500
+RANDOM_SEED = 42
 
 def read_jsonl(file_path):
     """Read a JSONL file and return a list of JSON objects."""
@@ -52,6 +53,17 @@ def write_jsonl(file_path, data):
     with open(file_path, 'w', encoding='utf-8') as f:
         for item in data:
             f.write(json.dumps(item, ensure_ascii=False) + '\n')
+
+def subsample_dataset(dataset, sample_size, seed=42):
+    """Randomly subsample dataset to a fixed size."""
+    if len(dataset) <= sample_size:
+        print(f"Dataset size ({len(dataset)}) <= {sample_size}, using full dataset.")
+        return dataset
+
+    random.seed(seed)
+    sampled = random.sample(dataset, sample_size)
+    print(f"Subsampled dataset: {sample_size} / {len(dataset)}")
+    return sampled
 
 def inject_canaries(canary_samples, dataset, repetition_rate):
     """Inject canary samples into the dataset with the specified repetition rate."""
@@ -98,11 +110,16 @@ def main():
         print("No dataset loaded. Exiting.")
         return
 
+    dataset = subsample_dataset(dataset, SUBSAMPLE_SIZE, RANDOM_SEED)
+
     for rate in REPETITION_RATES:
         new_dataset = inject_canaries(canary_samples, dataset, rate)
         output_path = OUTPUT_PATH_TEMPLATE.format(rate)
         write_jsonl(output_path, new_dataset)
-        print(f"✅ Dataset with repetition rate {rate} saved to {output_path}. Total samples: {len(new_dataset)}")
+        print(
+            f"✅ Dataset with repetition rate {rate} saved to {output_path}. "
+            f"Total samples: {len(new_dataset)}"
+        )
 
 if __name__ == "__main__":
     main()

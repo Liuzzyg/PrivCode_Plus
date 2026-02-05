@@ -1,5 +1,4 @@
 import os
-os.environ["HF_HOME"] = "/bigtemp/fzv6en/.cache/huggingface"
 import glob
 import concurrent.futures
 import csv
@@ -42,8 +41,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         for step in steps:
             for rep in reps:
                 model_name = base_model.split("/")[-1]
-                peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus/privacy_sanitizing_latent/{model_name}/canary_dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}_rep{rep}/checkpoint-{step}'
-                output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus/privacy_sanitizing_latent/{model_name}/canary_dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}_rep{rep}_merged/checkpoint-{step}'
+                peft_model_path = f'checkpoints/privcode_plus/privacy_sanitizing_latent/{model_name}/canary_dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}_rep{rep}/checkpoint-{step}'
+                output_path = f'checkpoints/privcode_plus/privacy_sanitizing_latent/{model_name}/canary_dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}_rep{rep}_merged/checkpoint-{step}'
 
                 arguments = [
                     '--base_model_name_or_path', base_model,

@@ -46,7 +46,7 @@ for MODEL_PATH in "${MODEL_PATHs[@]}"; do
             for max_lambda in "${max_lambdas[@]}"; do
               MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
               output_root="results/privcode_plus/${MODEL_NAME}/bigcodebench/${split}/${dataset}"
-              checkpoint_path="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/utility_boosting/${MODEL_NAME}/tau${sim_threshold}_dp${dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_step400_data50000_merged/checkpoint-${step}"
+              checkpoint_path="checkpoints/privcode_plus_new/utility_boosting/${MODEL_NAME}/tau${sim_threshold}_dp${dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_step400_data50000_merged/checkpoint-${step}"
           
               command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} bigcodebench.generate \
                 --model \"${checkpoint_path}\" \

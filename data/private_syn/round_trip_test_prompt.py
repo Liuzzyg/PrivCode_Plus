@@ -99,7 +99,6 @@ def main(args):
         model=args.round_trip_model, 
         tensor_parallel_size=num_GPUs, 
         gpu_memory_utilization=0.8,
-        # download_dir=".../.cache/huggingface/hub"
     )
     sampling_params = SamplingParams(max_tokens=args.max_tokens, n=args.generated_num, temperature=args.temperature)
 

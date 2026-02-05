@@ -43,7 +43,7 @@ for sim_threshold in "${sim_thresholds[@]}"; do
         for dataset in "${datasets[@]}"; do
           for MODEL_PATH in "${MODEL_PATHs[@]}"; do
             MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
-            checkpoint_path="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/utility_boosting/${MODEL_NAME}/tau${sim_threshold}_dp${dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_step${privacy_sanitizing_step}_data${data_size}_merged/checkpoint-${utility_boosting_step}"
+            checkpoint_path="checkpoints/privcode_plus_new/utility_boosting/${MODEL_NAME}/tau${sim_threshold}_dp${dp_epsilon}_lambda${max_lambda}to0.1_alpha${alpha}_step${privacy_sanitizing_step}_data${data_size}_merged/checkpoint-${utility_boosting_step}"
             if [ "$chat_model" == "y" ]; then
               output_root="results/privcode_plus_new/${MODEL_NAME}/evalplus/instruct"
               command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} evalplus.evaluate \

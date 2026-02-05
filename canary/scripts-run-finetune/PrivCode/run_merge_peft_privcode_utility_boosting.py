@@ -1,5 +1,4 @@
 import os
-os.environ["HF_HOME"] = "/bigtemp/fzv6en/.cache/huggingface"
 import glob
 import concurrent.futures
 import csv
@@ -16,8 +15,6 @@ utility_boosting_steps = [100, 200]
 utility_boosting_steps = [1000]
 
 base_models = ["Qwen/Qwen2.5-Coder-7B", "deepseek-ai/deepseek-coder-6.7b-base", "Qwen/CodeQwen1.5-7B", "google/codegemma-7b"]
-# base_models = ["deepseek-ai/deepseek-coder-6.7b-base"]
-base_models = [ "Qwen/CodeQwen1.5-7B", "Qwen/Qwen2.5-Coder-7B"]
 
 # round-trip configs
 sim_thresholds = [0.88]
@@ -54,8 +51,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
                             for base_model in base_models:
                                 for rep in reps:
                                     model_name = base_model.split("/")[-1]
-                                    peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/prompt_canary/{model_name}_rep{rep}_500/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.1_alpha{alpha}_step{privacy_sanitizing_step}/checkpoint-{utility_boosting_step}'
-                                    output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/prompt_canary/{model_name}_rep{rep}_500/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.1_alpha{alpha}_step{privacy_sanitizing_step}_merged/checkpoint-{utility_boosting_step}'
+                                    peft_model_path = f'checkpoints/privcode/utility_boosting/prompt_canary/{model_name}_rep{rep}_500/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.1_alpha{alpha}_step{privacy_sanitizing_step}/checkpoint-{utility_boosting_step}'
+                                    output_path = f'checkpoints/privcode/utility_boosting/prompt_canary/{model_name}_rep{rep}_500/tau{sim_threshold}_dp{global_dp_epsilons}_lambda{max_lambda}to0.1_alpha{alpha}_step{privacy_sanitizing_step}_merged/checkpoint-{utility_boosting_step}'
                                     arguments = [
                                         '--base_model_name_or_path', base_model,
                                         '--peft_model_path', peft_model_path,

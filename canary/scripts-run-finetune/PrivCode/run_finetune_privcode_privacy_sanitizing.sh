@@ -1,9 +1,6 @@
 #!/bin/bash
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-# export CUDA_VISIBLE_DEVICES=0
-
-export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
 
 # Script settings
 MODEL_PATH="Qwen/Qwen2.5-Coder-1.5B"
@@ -40,8 +37,8 @@ for REP in "${REPs[@]}"; do
     for MAX_LAMBDA in "${MAX_LAMBDAs[@]}"; do
         for TARGET_EPSILON in "${TARGET_EPSILONs[@]}"; do
             for CANARY_TYPE in "${CANARY_TYPEs[@]}"; do
-                DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_${CANARY_TYPE}_canary_rep${REP}_500.jsonl"
-                OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/privacy_sanitizing/${CANARY_TYPE}_canary/${MODEL_NAME}_500/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to${MIN_LAMBDA}_alpha${ALPHA}_rep${REP}"
+                DATASET_NAME="data/canary/origin_data/pii_instruction_dataset_${CANARY_TYPE}_canary_rep${REP}_500.jsonl"
+                OUTPUT_DIR="checkpoints/privcode/privacy_sanitizing/${CANARY_TYPE}_canary/${MODEL_NAME}_500/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to${MIN_LAMBDA}_alpha${ALPHA}_rep${REP}"
 
                 # Run the finetune script using deepspeed
                 deepspeed examples/codegen/finetune/finetune_step2.py \

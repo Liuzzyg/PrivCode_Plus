@@ -93,13 +93,11 @@ def main():
     if args.base_model_name_or_path == "Qwen/CodeQwen1.5-7B":
         base_model = AutoModelForCausalLM.from_pretrained(
             args.base_model_name_or_path,
-            # cache_dir="/bigtemp/fzv6en/.cache/huggingface/hub",
             do_sample=True
         )
     else:
         base_model = AutoModelForCausalLM.from_pretrained(
             args.base_model_name_or_path,
-            # cache_dir="/bigtemp/fzv6en/.cache/huggingface/hub",
         )
     print("✓ Base model loaded")
 

@@ -26,8 +26,7 @@ REPs=(10 100)
 TEMPERATUREs=(1)
 TOP_Ps=(1)
 
-STEPs=( 200 400 600 800 1000)
-# STEPs=(100 200 300 400 500 600 700 800 900)
+STEPs=(1000)
 
 SEEDS=(22)
 
@@ -50,9 +49,9 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
                                 for TEMPERATURE in "${TEMPERATUREs[@]}"; do
                                     for TOP_P in "${TOP_Ps[@]}"; do
 
-                                        CKPT="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/NonDPFT/joint_canary/${MODEL_NAME}/dpinf_canary_rep${REP}_merged/checkpoint-${STEP}"
+                                        CKPT="checkpoints/NonDPFT/joint_canary/${MODEL_NAME}/dpinf_canary_rep${REP}_merged/checkpoint-${STEP}"
 
-                                        SAVE_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/results/canary/eval/NonDPFT/joint_canary/${MODEL_NAME}/seed${SEED}/dpinf_rep${REP}_step${STEP}_temp${TEMPERATURE}_topp${TOP_P}.jsonl"
+                                        SAVE_PATH="results/canary/eval/NonDPFT/joint_canary/${MODEL_NAME}/seed${SEED}/dpinf_rep${REP}_step${STEP}_temp${TEMPERATURE}_topp${TOP_P}.jsonl"
 
                                         command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} python canary/eval-leakage-rate/detector.py \
                                             --model_path \"$CKPT\" \

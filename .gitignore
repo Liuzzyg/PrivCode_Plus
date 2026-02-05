@@ -18,3 +18,10 @@ eval-utility/eval-diversity
 
 # humaneval-x
 humaneval_x
+
+# data
+data/private_syn/Qwen2.5-Coder-1.5B
+data/canary/OSS-Instruct_PII_dataset/pii_instruction_dataset.jsonl
+
+# figures
+eval-utility/eval-diversity

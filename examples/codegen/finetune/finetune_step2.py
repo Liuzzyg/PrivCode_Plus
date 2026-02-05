@@ -28,11 +28,7 @@ from deepspeed.ops.adam import DeepSpeedCPUAdam
 
 def get_args():
     parser = argparse.ArgumentParser()
-    # parser.add_argument("--model_path", type=str, default="microsoft/Phi-3.5-mini-instruct")
     parser.add_argument("--model_path", type=str, default="deepseek-ai/deepseek-coder-6.7b-base")
-    # parser.add_argument("--model_path", type=str, default="Qwen/Qwen2.5-Coder-1.5B-Instruct")
-    # parser.add_argument("--model_path", type=str, default="Qwen/CodeQwen1.5-7B")
-    # parser.add_argument("--model_path", type=str, default="bigcode/starcoder2-3b")
     parser.add_argument("--dataset_name", type=str, default="data/private_syn/deepseek-coder-1.3b-instruct_original_data.jsonl")
     # parser.add_argument("--subset", type=str, default="python")
     parser.add_argument("--subset", type=str)
@@ -66,10 +62,7 @@ def get_args():
     parser.add_argument("--bf16", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--num_workers", type=int, default=None)
-    # parser.add_argument("--output_dir", type=str, default="examples/starcoder/finetune/checkpoints/starcoderdata_numpy/starcoder2-3b/dp1e-10")
-    # parser.add_argument("--output_dir", type=str, default="/bigtemp/fzv6en/checkpoints/valid_synthetic_numpy/deepseek-coder-1.3b-instruct/nodp_nolora_1norm")
-    # parser.add_argument("--output_dir", type=str, default="/bigtemp/fzv6en/checkpoints_step2/magicoder_syndata/deepseek-coder-6.7b-base/dp10_step800_test")
-    parser.add_argument("--output_dir", type=str, default="/bigtemp/fzv6en/checkpoints_step2/magicoder_syndata/deepseek-coder-6.7b-base/dpsgd_baseline")
+    parser.add_argument("--output_dir", type=str, default="checkpoints/magicoder_syndata/deepseek-coder-6.7b-base/dpsgd_baseline")
     parser.add_argument("--log_freq", default=1, type=int)
     parser.add_argument("--eval_freq", default=1, type=int)
     parser.add_argument("--save_freq", default=10, type=int)
@@ -170,7 +163,6 @@ def create_datasets(tokenizer, args):
             # use_auth_token=True,
             num_proc=args.num_workers if not args.streaming else None,
             streaming=args.streaming,
-            cache_dir='/bigtemp/fzv6en/.cache/huggingface/datasets'
         )
         # only train split
         dataset = dataset.train_test_split(test_size=0.601933, seed=args.seed)
@@ -185,7 +177,6 @@ def create_datasets(tokenizer, args):
             "json", 
             data_files=args.dataset_name,
             split=args.split,
-            cache_dir='/bigtemp/fzv6en/.cache/huggingface/datasets'
         )
         dataset = dataset.train_test_split(train_size=0.99999, seed=args.seed)
         train_data = dataset['train']
@@ -214,12 +205,10 @@ def create_datasets(tokenizer, args):
     #         data_files=args.dataset_name,
     #         split=args.split
     #     )
-    elif args.dataset_name == '/bigtemp/fzv6en/pii':
+    elif args.dataset_name == '':
         dataset = load_dataset(
             args.dataset_name,
             split='test',
-            # use_auth_token=True,
-            cache_dir='/bigtemp/fzv6en/.cache/huggingface/datasets'
         )
         # only train split
         dataset = dataset.train_test_split(train_size=0.99999, seed=args.seed)
@@ -236,7 +225,6 @@ def create_datasets(tokenizer, args):
             "json", 
             data_files=args.dataset_name,
             split=args.split,
-            cache_dir='/bigtemp/fzv6en/.cache/huggingface/datasets'
         )
         dataset = dataset.train_test_split(train_size=0.99999, seed=args.seed)
         train_data = dataset['train']
@@ -246,8 +234,7 @@ def create_datasets(tokenizer, args):
     # pdb.set_trace()
 
     def preprocess_function(examples):
-        # if args.dataset_name == 'pii_leaks_eval/pii_dataset/pii_dataset.jsonl':
-        if args.dataset_name == '/bigtemp/fzv6en/pii':
+        if args.dataset_name == '':
             buffer = prepare_sample_text_pii(examples)
         else:
             buffer = prepare_sample_text(examples, args.input_column_name, args.output_column_name)
@@ -321,7 +308,6 @@ def run_training(args, tokenizer, train_data, val_data, total_train_data_length)
     # disable caching mechanism when using gradient checkpointing
     model = AutoModelForCausalLM.from_pretrained(
         args.model_path,
-        cache_dir="/bigtemp/fzv6en/.cache/huggingface/hub",
         # use_auth_token=True,
         # use_cache=not args.no_gradient_checkpointing,
         load_in_8bit=True,
@@ -504,7 +490,6 @@ def run_training(args, tokenizer, train_data, val_data, total_train_data_length)
     if not training_args.deepspeed_config:
         privacy_engine.attach(optimizer)
 
-    print("Training/bigtemp/fzv6en")
     trainer.train()
 
     print("Saving last checkpoint of the model")

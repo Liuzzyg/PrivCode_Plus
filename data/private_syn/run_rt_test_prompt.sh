@@ -1,8 +1,6 @@
 #!/bin/bash
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
-
 STEP1_MODEL_PATH="Qwen/Qwen2.5-Coder-1.5B"
 STEP1_MODEL_NAME=$(echo $STEP1_MODEL_PATH | awk -F '/' '{print $NF}')
 
@@ -29,8 +27,8 @@ for DP_EPSILON in "${DP_EPSILONs[@]}"; do
             for SIM_THRESHOLD in "${SIM_THRESHOLDs[@]}"; do
                 for ALPHA in "${ALPHAs[@]}"; do
                     for STEP in "${STEPs[@]}"; do
-                        INPUT_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/data/private_syn/${STEP1_MODEL_NAME}/cleaned_latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
-                        OUTPUT_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/data/private_syn/${STEP1_MODEL_NAME}/final_latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
+                        INPUT_PATH="data/private_syn/${STEP1_MODEL_NAME}/cleaned_latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
+                        OUTPUT_PATH="data/private_syn/${STEP1_MODEL_NAME}/final_latent_dp${DP_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
 
                         python data/private_syn/round_trip_test_prompt.py \
                             --round_trip_model "$RT_MODEL_PATH" \

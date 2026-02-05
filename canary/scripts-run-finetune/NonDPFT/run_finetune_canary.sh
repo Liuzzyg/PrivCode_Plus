@@ -54,9 +54,9 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
                         for CANARY_TYPE in "${CANARY_TYPEs[@]}"; do
                             MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
 
-                            DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_${CANARY_TYPE}_canary_rep${REP}_500.jsonl"
+                            DATASET_NAME="data/canary/origin_data/pii_instruction_dataset_${CANARY_TYPE}_canary_rep${REP}_500.jsonl"
 
-                            OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/NonDPFT/${CANARY_TYPE}_canary/${MODEL_NAME}/dpinf_canary_rep${REP}"
+                            OUTPUT_DIR="checkpoints/NonDPFT/${CANARY_TYPE}_canary/${MODEL_NAME}/dpinf_canary_rep${REP}"
 
 
                             # Run the finetune script using deepspeed

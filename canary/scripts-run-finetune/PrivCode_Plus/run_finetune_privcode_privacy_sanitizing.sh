@@ -1,9 +1,6 @@
 #!/bin/bash
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-# export CUDA_VISIBLE_DEVICES=0
-
-export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
 
 # Script settings
 MODEL_PATH="Qwen/Qwen2.5-Coder-1.5B"
@@ -41,9 +38,9 @@ MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
 for REP in "${REPs[@]}"; do
     for MAX_LAMBDA in "${MAX_LAMBDAs[@]}"; do
         for TARGET_EPSILON in "${TARGET_EPSILONs[@]}"; do
-            DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/origin_data/pii_instruction_dataset_joint_canary_rep${REP}.jsonl"
+            DATASET_NAME="data/canary/origin_data/pii_instruction_dataset_joint_canary_rep${REP}.jsonl"
 
-            OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus/privacy_sanitizing_latent/${MODEL_NAME}/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to${MIN_LAMBDA}_alpha${ALPHA}_latent${LATENT_DIM}_rep${REP}"
+            OUTPUT_DIR="checkpoints/privcode_plus/privacy_sanitizing_latent/${MODEL_NAME}/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to${MIN_LAMBDA}_alpha${ALPHA}_latent${LATENT_DIM}_rep${REP}"
 
             # Checkpoint to resume from (if continuing training)
             RESUME_CHECKPOINT="${OUTPUT_DIR}_merged/checkpoint-200"

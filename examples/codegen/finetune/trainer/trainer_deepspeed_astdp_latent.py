@@ -943,7 +943,7 @@ class Trainer:
             if len(parts) >= 3:
                 code_snippets = parts[1].strip()
             else:
-                code_snippets = ""  # 如果没有匹配到两个 "```"，返回空字符串
+                code_snippets = ""
             # pdb.set_trace()
 
         else:       # ablation: no evolution
@@ -1082,9 +1082,6 @@ class Trainer:
             batch_size = len(prompt_ids_list)
             device = code_input_ids.device if torch.is_tensor(code_input_ids) else 'cuda'
 
-            # ================================================================
-            # STAGE 1: Extract Prompt Hidden States (No Gradient to LLM)
-            # ================================================================
             prompt_hidden_states_list = []
 
             for i in range(batch_size):
@@ -1115,25 +1112,12 @@ class Trainer:
 
             prompt_hidden_states_batch = prompt_hidden_states_list
 
-            # ================================================================
-            # STAGE 2: Forward Pass on CODE with LATENT PREFIX (with gradient)
-            # ================================================================
-            # 流程：
-            # 1. 采样 z ~ N(0, I)（或从 code hidden 提取）
-            # 2. z → prefix embeddings
-            # 3. [prefix ⊕ code] → LLM → 学习 p(code | z)
-            #
-            # 训练目标：让 LLM 学习根据 latent z 生成代码
+
             # ================================================================
             code_labels_tensor = code_labels
             code_input_ids_for_kl = code_input_ids  # Save for KL loss computation
             batch_size = code_input_ids.size(0)
 
-            # Option A: Sample z from prior (generation-like)
-            # z_sampled = torch.randn(batch_size, self.latent_dim, device=code_input_ids.device)
-
-            # Option B: Extract z from code first (reconstruction-like, better for training)
-            # We do a quick forward pass to get hidden states, then extract z
             with torch.no_grad():
                 temp_outputs = model(
                     input_ids=code_input_ids,
@@ -1338,12 +1322,6 @@ class Trainer:
         alignment_loss = 0.0
 
         if self.use_latent and self.latent_encoder_code is not None:
-            # ===================================================================
-            # STAGE 3: Train Encoders (VAE + Alignment Loss)
-            # ===================================================================
-            # Use stored mu_code and logvar_code from STAGE 2
-            # Compute alignment loss with z_prompt from STAGE 1
-            # ===================================================================
 
             # Use the mu and logvar computed in STAGE 2
             if is_latent_mode and 'stored_mu_code' in locals():

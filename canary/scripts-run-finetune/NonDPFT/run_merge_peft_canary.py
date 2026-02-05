@@ -1,5 +1,4 @@
 import os
-os.environ["HF_HOME"] = "/bigtemp/fzv6en/.cache/huggingface"
 import glob
 import concurrent.futures
 import csv
@@ -57,8 +56,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
                                 for rep in reps:
                                     for canary_type in canary_types:
                                         model_name = base_model.split("/")[-1]
-                                        peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/NonDPFT/{canary_type}_canary/{model_name}/dpinf_canary_rep{rep}/checkpoint-{utility_boosting_step}'
-                                        output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/NonDPFT/{canary_type}_canary/{model_name}/dpinf_canary_rep{rep}_merged/checkpoint-{utility_boosting_step}'
+                                        peft_model_path = f'checkpoints/NonDPFT/{canary_type}_canary/{model_name}/dpinf_canary_rep{rep}/checkpoint-{utility_boosting_step}'
+                                        output_path = f'checkpoints/NonDPFT/{canary_type}_canary/{model_name}/dpinf_canary_rep{rep}_merged/checkpoint-{utility_boosting_step}'
                                         arguments = [
                                             '--base_model_name_or_path', base_model,
                                             '--peft_model_path', peft_model_path,

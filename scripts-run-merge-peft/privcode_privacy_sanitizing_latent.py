@@ -1,5 +1,4 @@
 import os
-os.environ["HF_HOME"] = "/bigtemp/fzv6en/.cache/huggingface"
 import glob
 import concurrent.futures
 import csv
@@ -39,16 +38,16 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         for step in steps:
             model_name = base_model.split("/")[-1]
             if is_baseline:
-                peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_baseline_latent{latent_dim}/checkpoint-{step}'
-                output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_baseline_latent{latent_dim}_merged/checkpoint-{step}'
+                peft_model_path = f'checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_baseline_latent{latent_dim}/checkpoint-{step}'
+                output_path = f'checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_baseline_latent{latent_dim}_merged/checkpoint-{step}'
                 arguments = [
                     '--base_model_name_or_path', base_model,
                     '--peft_model_path', peft_model_path,
                     '--save_merged_model_path', output_path,
                 ]
             else:
-                peft_model_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}/checkpoint-{step}'
-                output_path = f'/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}_merged/checkpoint-{step}'
+                peft_model_path = f'checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}/checkpoint-{step}'
+                output_path = f'checkpoints/privcode_plus_new/privacy_sanitizing_latent/{model_name}/dp{dp_epsilon}_lambda{max_lambda}to{min_lambda}_alpha{alpha}_latent{latent_dim}_merged/checkpoint-{step}'
 
                 arguments = [
                     '--base_model_name_or_path', base_model,

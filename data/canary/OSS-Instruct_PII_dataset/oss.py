@@ -99,8 +99,7 @@ def main(output_path, batch_size=64):
     # Load input data
     dataset = load_dataset(
         'terryyz/pii',
-        split='test',
-        cache_dir='.../.cache/huggingface/datasets'
+        split='test'
     )
     # only train split
     dataset = dataset.train_test_split(train_size=0.99999, seed=42)

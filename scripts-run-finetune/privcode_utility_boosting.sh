@@ -1,15 +1,9 @@
 #!/bin/bash
 
-export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
-export HF_TOKEN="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"
-
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-# export CUDA_VISIBLE_DEVICES=0,1
 
 # Script settings
 MODEL_PATHS=("Qwen/Qwen2.5-Coder-7B")
-MODEL_PATHS=("deepseek-ai/deepseek-coder-6.7b-base" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b")
-MODEL_PATHS=("google/codegemma-7b")
 MODEL_PATH_STEP1="Qwen/Qwen2.5-Coder-1.5B"
 
 # Training settings
@@ -43,8 +37,8 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
                     MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
                     MODEL_NAME_STEP1=$(echo $MODEL_PATH_STEP1 | awk -F '/' '{print $NF}')
 
-                    DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/private_syn/${MODEL_NAME_STEP1}/final_latent_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
-                    OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/${MODEL_NAME}/tau${SIM_THRESHOLD}_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}"
+                    DATASET_NAME="data/private_syn/${MODEL_NAME_STEP1}/final_latent_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}.jsonl"
+                    OUTPUT_DIR="checkpoints/privcode/utility_boosting/${MODEL_NAME}/tau${SIM_THRESHOLD}_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.01_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLE}"
 
                     # Run the finetune script using deepspeed
                     deepspeed examples/codegen/finetune/finetune_step2.py \

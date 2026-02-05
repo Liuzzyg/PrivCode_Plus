@@ -50,9 +50,9 @@ for MODEL_PATH in "${MODEL_PATHS[@]}"; do
                                 for TEMPERATURE in "${TEMPERATUREs[@]}"; do
                                     for TOP_P in "${TOP_Ps[@]}"; do
 
-                                        CKPT="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/prompt_canary/${MODEL_NAME}_rep${REP}_500/tau0.88_dp4_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step100_merged/checkpoint-${STEP}"
+                                        CKPT="checkpoints/privcode/utility_boosting/prompt_canary/${MODEL_NAME}_rep${REP}_500/tau0.88_dp4_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step100_merged/checkpoint-${STEP}"
 
-                                        SAVE_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/results/canary/eval/privcode/prompt_canary/${MODEL_NAME}_rep${REP}_500/seed${SEED}/tau0.88_dp4_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${STEP}_temp${TEMPERATURE}_topp${TOP_P}.jsonl"
+                                        SAVE_PATH="results/canary/eval/privcode/prompt_canary/${MODEL_NAME}_rep${REP}_500/seed${SEED}/tau0.88_dp4_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${STEP}_temp${TEMPERATURE}_topp${TOP_P}.jsonl"
 
                                         command="CUDA_VISIBLE_DEVICES=${gpus[$gpu_index]} python canary/eval-leakage-rate/detector.py \
                                             --model_path \"$CKPT\" \

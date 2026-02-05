@@ -1,8 +1,5 @@
 #!/bin/bash
 
-export HF_HOME="/bigtemp/fzv6en/.cache/huggingface"
-export HF_TOKEN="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"
-
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 # export CUDA_VISIBLE_DEVICES=0,1
 
@@ -50,8 +47,8 @@ for REP in "${REPs[@]}"; do
                             MODEL_NAME=$(echo $MODEL_PATH | awk -F '/' '{print $NF}')
                             MODEL_NAME_STEP1=$(echo $MODEL_PATH_STEP1 | awk -F '/' '{print $NF}')
 
-                            DATASET_NAME="/bigtemp/fzv6en/liuzheng/privcode_plus/data/canary/privcode/${CANARY_TYPE}_canary/${MODEL_NAME_STEP1}_500/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_rep${REP}_step${PRIVACY_SANITIZING_STEP}.jsonl"
-                            OUTPUT_DIR="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode/utility_boosting/${CANARY_TYPE}_canary/${MODEL_NAME}_rep${REP}_500/tau${SIM_THRESHOLD}_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${PRIVACY_SANITIZING_STEP}"
+                            DATASET_NAME="data/canary/privcode/${CANARY_TYPE}_canary/${MODEL_NAME_STEP1}_500/canary_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_rep${REP}_step${PRIVACY_SANITIZING_STEP}.jsonl"
+                            OUTPUT_DIR="checkpoints/privcode/utility_boosting/${CANARY_TYPE}_canary/${MODEL_NAME}_rep${REP}_500/tau${SIM_THRESHOLD}_dp${TARGET_EPSILON}_lambda${MAX_LAMBDA}to0.1_alpha${ALPHA}_step${PRIVACY_SANITIZING_STEP}"
 
                             # Run the finetune script using deepspeed
                             deepspeed examples/codegen/finetune/finetune_step2.py \
