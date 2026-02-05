@@ -13,7 +13,8 @@ test_apis
 
 # others
 opensans
-images
+images/ablation
+images/hyper
 eval-utility/eval-diversity
 
 # humaneval-x
