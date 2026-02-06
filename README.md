@@ -7,7 +7,7 @@
 This is the official implementation of the paper ***PrivCode++: Latent-Conditioned Differentially Private Code Generation for Comprehensive Guarantee***. This repository provides PyTorch-based training and evaluation code. PrivCode++ is a Differential Privacy (DP) code synthesis framework that leverages DP techniques to generate synthetic code, enabling organizations to share and utilize code LLMs without compromising privacy.
 
 <div align=center>
-<img src="./images/overview.jpeg" width = "1000" alt="The workflow of PrivCode" align=center />
+<img src="./images/overview.jpeg" width = "1000" alt="The workflow of PrivCode++" align=center />
 </div>
 
 ## 1. Contents
