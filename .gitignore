@@ -15,6 +15,7 @@ test_apis
 opensans
 images/ablation
 images/hyper
+images/multiruns
 eval-utility/eval-diversity
 
 # humaneval-x
