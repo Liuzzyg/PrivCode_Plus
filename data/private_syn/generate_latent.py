@@ -45,11 +45,12 @@ def save_jsonl(output_path, data):
 class LatentCodeGenerator:
     """Generate code from latent variables using the trained model."""
 
-    def __init__(self, ckpt, latent_dim, latent_encoder_path=None, prefix_decoder_path=None, use_transformers=False):
+    def __init__(self, args, ckpt, latent_dim, latent_encoder_path=None, prefix_decoder_path=None, use_transformers=False):
         """
         Initialize the code generator.
 
         Args:
+            args: Parsed command-line arguments
             ckpt: Path to model checkpoint
             latent_dim: Dimension of latent variable
             latent_encoder_path: Path to latent encoder weights
@@ -57,6 +58,7 @@ class LatentCodeGenerator:
             use_transformers: If True, use transformers library (supports prefix conditioning)
                              If False, use vLLM (faster but no prefix support)
         """
+        self.args = args
         self.latent_dim = latent_dim
         self.use_transformers = use_transformers or (prefix_decoder_path is not None)
 
@@ -92,7 +94,7 @@ class LatentCodeGenerator:
             # Generation config
             self.gen_kwargs = {
                 'max_new_tokens': 512,
-                'temperature': 0.8,
+                'temperature': self.args.temperature,
                 'top_p': 0.95,
                 'do_sample': True,
                 'pad_token_id': self.tokenizer.eos_token_id
@@ -109,7 +111,7 @@ class LatentCodeGenerator:
             )
             self.sampling_params = SamplingParams(
                 max_tokens=2048,
-                temperature=0.8,
+                temperature=self.args.temperature,
                 top_p=0.95
             )
             self.hidden_size = 1536  # Default
@@ -477,6 +479,7 @@ def main(args):
         prefix_decoder_path = os.path.join(args.ckpt, "prefix_decoder.bin")
 
         generator = LatentCodeGenerator(
+            args=args,
             ckpt=args.ckpt,
             latent_dim=args.latent_dim,
             latent_encoder_path=latent_encoder_path if os.path.exists(latent_encoder_path) else None,
@@ -576,7 +579,9 @@ if __name__ == "__main__":
                         help="Dimension of latent variable")
     parser.add_argument("--num_samples", type=int, default=10000,
                         help="Number of samples to generate")
-    parser.add_argument("--batch_size", type=int, default=128,
+    parser.add_argument("--temperature", type=float, default=0.8,
+                        help="Temperature for code generation")
+    parser.add_argument("--batch_size", type=int, default=256,
                         help="Batch size for code generation")
 
     # Prompt extraction parameters

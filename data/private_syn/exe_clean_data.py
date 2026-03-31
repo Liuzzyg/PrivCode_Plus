@@ -4,6 +4,9 @@ import tempfile
 import subprocess
 import shutil
 import pdb
+import resource
+import signal
+import sys
 from tqdm import tqdm
 from datasets import load_dataset
 import argparse
@@ -139,6 +142,11 @@ def is_code_runnable(code_str, language, temp_dir):
     os.makedirs(temp_dir, exist_ok=True)
     # pdb.set_trace()
 
+    # Limit subprocess memory to 2 GB to catch runaway allocations
+    MEM_LIMIT = 2 * 1024 * 1024 * 1024
+    def _set_mem_limit():
+        resource.setrlimit(resource.RLIMIT_AS, (MEM_LIMIT, MEM_LIMIT))
+
     try:
         if language.lower() == "python":
             # Run Python code
@@ -146,7 +154,8 @@ def is_code_runnable(code_str, language, temp_dir):
                 ["python", "-c", code_str],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -155,12 +164,14 @@ def is_code_runnable(code_str, language, temp_dir):
             temp_file = os.path.join(temp_dir, "temp.ts")
             with open(temp_file, "w") as f:
                 f.write(code_str)
-            subprocess.run(["tsc", temp_file], timeout=5, check=True)
+            subprocess.run(["tsc", temp_file], timeout=5, check=True,
+                           preexec_fn=_set_mem_limit)
             result = subprocess.run(
                 ["node", temp_file.replace(".ts", ".js")],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -173,7 +184,8 @@ def is_code_runnable(code_str, language, temp_dir):
                 ["swift", temp_file],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -183,12 +195,14 @@ def is_code_runnable(code_str, language, temp_dir):
             binary_file = os.path.join(temp_dir, "temp")
             with open(temp_file, "w") as f:
                 f.write(code_str)
-            subprocess.run(["g++", temp_file, "-o", binary_file], timeout=5, check=True)
+            subprocess.run(["g++", temp_file, "-o", binary_file], timeout=5, check=True,
+                           preexec_fn=_set_mem_limit)
             result = subprocess.run(
                 [binary_file],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -197,12 +211,14 @@ def is_code_runnable(code_str, language, temp_dir):
             temp_file = os.path.join(temp_dir, "Temp.java")
             with open(temp_file, "w") as f:
                 f.write(code_str)
-            subprocess.run(["javac", temp_file], timeout=5, check=True)
+            subprocess.run(["javac", temp_file], timeout=5, check=True,
+                           preexec_fn=_set_mem_limit)
             result = subprocess.run(
                 ["java", "-cp", temp_dir, "Temp"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -212,12 +228,14 @@ def is_code_runnable(code_str, language, temp_dir):
             binary_file = os.path.join(temp_dir, "temp")
             with open(temp_file, "w") as f:
                 f.write(code_str)
-            subprocess.run(["rustc", temp_file, "-o", binary_file], timeout=5, check=True)
+            subprocess.run(["rustc", temp_file, "-o", binary_file], timeout=5, check=True,
+                           preexec_fn=_set_mem_limit)
             result = subprocess.run(
                 [binary_file],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -230,7 +248,8 @@ def is_code_runnable(code_str, language, temp_dir):
                 ["php", temp_file],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -243,7 +262,8 @@ def is_code_runnable(code_str, language, temp_dir):
                 ["bash", temp_file],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5
+                timeout=5,
+                preexec_fn=_set_mem_limit,
             )
             return result.returncode == 0
 
@@ -254,8 +274,10 @@ def is_code_runnable(code_str, language, temp_dir):
             os.makedirs(project_dir, exist_ok=True)
             with open(os.path.join(project_dir, "Program.cs"), "w") as f:
                 f.write(code_str)
-            subprocess.run(["dotnet", "new", "console", "-o", project_dir, "--force"], timeout=10, check=True)
-            subprocess.run(["dotnet", "run", "-p", project_dir], timeout=10, check=True)
+            subprocess.run(["dotnet", "new", "console", "-o", project_dir, "--force"],
+                           timeout=10, check=True, preexec_fn=_set_mem_limit)
+            subprocess.run(["dotnet", "run", "-p", project_dir],
+                           timeout=10, check=True, preexec_fn=_set_mem_limit)
             return True
 
         else:
@@ -273,7 +295,43 @@ def is_code_runnable(code_str, language, temp_dir):
             print(f"Error during cleanup: {e}")
 
 
-def process_data_chunk(chunk, temp_dir, progress, cleaned_data, lock):
+def _runnable_worker(solution, language, temp_dir, q):
+    """Runs is_code_runnable in an isolated process so OOM kills don't take down the worker."""
+    # Mark this process as the preferred OOM kill target so the OOM killer
+    # kills us before killing the parent worker process.
+    try:
+        with open('/proc/self/oom_score_adj', 'w') as f:
+            f.write('1000')
+    except Exception:
+        pass
+    result = is_code_runnable(solution, language, temp_dir)
+    q.put(result)
+
+
+def safe_is_code_runnable(solution, language, temp_dir, timeout=30):
+    """
+    Wraps is_code_runnable in a child process.
+    If the child is OOM-killed (exitcode < 0), returns False and skips the sample.
+    """
+    q = mp.Queue()
+    p = mp.Process(target=_runnable_worker, args=(solution, language, temp_dir, q))
+    p.start()
+    p.join(timeout=timeout)
+    if p.is_alive():
+        p.kill()
+        p.join()
+        print(f"[DEBUG] safe_is_code_runnable timeout, skipping sample")
+        return False
+    if p.exitcode != 0:
+        print(f"[DEBUG] Child killed (exitcode={p.exitcode}), skipping sample")
+        return False
+    try:
+        return q.get_nowait()
+    except Exception:
+        return False
+
+
+def process_data_chunk(chunk, temp_dir, progress, result_queue):
     local_temp_dir = os.path.join(temp_dir, f"temp_{os.getpid()}")
     local_cleaned_data = []
 
@@ -292,9 +350,8 @@ def process_data_chunk(chunk, temp_dir, progress, cleaned_data, lock):
             matched_language = detect_language_from_code(solution)
             print(f"[DEBUG] Detected language: {matched_language}")
 
-            # Validate code is runnable
             print(f"[DEBUG] Checking if code is runnable, language: {matched_language}")
-            runnable = is_code_runnable(solution, matched_language, local_temp_dir)
+            runnable = safe_is_code_runnable(solution, matched_language, local_temp_dir)
             print(f"[DEBUG] is_code_runnable returned: {runnable}")
 
             if runnable:
@@ -314,9 +371,8 @@ def process_data_chunk(chunk, temp_dir, progress, cleaned_data, lock):
             with progress.get_lock():
                 progress.value += 1
 
-    # Append local results to shared list with lock
-    with lock:
-        cleaned_data.extend(local_cleaned_data)
+    # Send results back via queue (no Manager needed)
+    result_queue.put(local_cleaned_data)
 
 
 def clean_data_with_executability_parallel(
@@ -325,13 +381,8 @@ def clean_data_with_executability_parallel(
     temp_dir = os.path.join(os.path.dirname(output_file), "temp")
     os.makedirs(temp_dir, exist_ok=True)
 
-    # with open(input_file, "r", encoding="utf-8") as infile:
-        # lines = [json.loads(line) for line in infile][:20]  
-
     with open(input_file, "r", encoding="utf-8") as infile:
         lines = [json.loads(line) for line in infile]
-
-    # print(f"lines is: {lines}")
 
     total_lines = len(lines)
     chunk_size = (total_lines + num_workers - 1) // num_workers
@@ -341,19 +392,19 @@ def clean_data_with_executability_parallel(
 
     # Shared objects
     progress = mp.Value("i", 0)  # Shared progress counter
-    cleaned_data = mp.Manager().list()  # Shared list for cleaned data
-    lock = mp.Manager().Lock()  # Explicit lock for synchronized access
+    result_queue = mp.Queue()    # Queue for collecting results (no Manager needed)
 
     # Create processes
     processes = []
     for chunk in chunks:
         p = mp.Process(
             target=process_data_chunk,
-            args=(chunk, temp_dir, progress, cleaned_data, lock),
+            args=(chunk, temp_dir, progress, result_queue),
         )
         processes.append(p)
 
-    # Start progress bar
+    # Start progress bar; drain queue in loop to avoid pipe buffer deadlock
+    flattened_data = []
     with tqdm(total=total_lines, desc="Processing data") as pbar:
         for p in processes:
             p.start()
@@ -361,12 +412,19 @@ def clean_data_with_executability_parallel(
         while any(p.is_alive() for p in processes):
             with progress.get_lock():
                 pbar.update(progress.value - pbar.n)
+            # Drain queue so workers don't block on full pipe buffer
+            while not result_queue.empty():
+                try:
+                    flattened_data.extend(result_queue.get_nowait())
+                except Exception:
+                    break
 
         for p in processes:
             p.join()
 
-    # Save cleaned data
-    flattened_data = list(cleaned_data)
+    # Collect any remaining results after all processes finish
+    while not result_queue.empty():
+        flattened_data.extend(result_queue.get())
     print(f"[DEBUG] Total cleaned data entries: {len(flattened_data)}")
 
     with open(output_file, "w", encoding="utf-8") as outfile:

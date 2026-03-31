@@ -6,7 +6,7 @@ export PATH="$(dirname $PYTHON):$PATH"
 # ============================
 
 gpus=("0" "1" "2" "3")
-# gpus=("0" "1" "2")
+gpus=("0" "1" "2")
 # gpus=("1")
 
 MODEL_PATHs=("Qwen/Qwen2.5-Coder-7B" "deepseek-ai/deepseek-coder-6.7b-base" "Qwen/CodeQwen1.5-7B" "google/codegemma-7b")
@@ -27,10 +27,10 @@ data_size=50000
 
 # Static parameters
 datasets=("humaneval" "mbpp")
-datasets=("humaneval")
+datasets=("mbpp")
 
 # set chat_model to 'y' means instruction following task, 'n' means code completion task
-chat_model='n'
+chat_model='y'
 
 backend="vllm"
 tp=1

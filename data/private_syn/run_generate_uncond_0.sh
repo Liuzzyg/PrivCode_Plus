@@ -33,6 +33,7 @@ MAX_LAMBDAs=(10.0)
 ALPHAs=(0.01)
 DP_EPSILONs=(4)
 STEPs=(400)
+TEMPs=(0.2 0.9 1.0)
 
 # Number of synthetic samples to generate
 NUM_SAMPLES=1500
@@ -41,26 +42,28 @@ for DP_EPSILON in "${DP_EPSILONs[@]}"; do
     for MAX_LAMBDA in "${MAX_LAMBDAs[@]}"; do
         for ALPHA in "${ALPHAs[@]}"; do
             for STEP in "${STEPs[@]}"; do
-                # Use merged checkpoint
-                CKPT="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_uncond/privacy_sanitizing/${MODEL_NAME}/dp${DP_EPSILON}_lambda${MAX_LAMBDA}to1.0_alpha${ALPHA}_merged/checkpoint-${STEP}"
-                # Output path uses "uncond_0" to indicate zero-prefix version
-                SAVE_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_uncond_0/${MODEL_NAME}/dp${DP_EPSILON}_lambda${MAX_LAMBDA}to1.0_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}.jsonl"
+                for TEMP in "${TEMPs[@]}"; do
+                    # Use merged checkpoint
+                    CKPT="/bigtemp/fzv6en/liuzheng/privcode_plus/checkpoints/privcode_uncond/privacy_sanitizing/${MODEL_NAME}/dp${DP_EPSILON}_lambda${MAX_LAMBDA}to1.0_alpha${ALPHA}_merged/checkpoint-${STEP}"
+                    # Output path uses "uncond_0" to indicate zero-prefix version
+                    SAVE_PATH="/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_uncond_0/${MODEL_NAME}/dp${DP_EPSILON}_lambda${MAX_LAMBDA}to1.0_alpha${ALPHA}_step${STEP}_data${NUM_SAMPLES}_temp${TEMP}.jsonl"
+                    echo "=============================================="
+                    echo "PrivCode-Base-0: Zero-Prefix Generation"
+                    echo "=============================================="
+                    echo "Checkpoint: $CKPT"
+                    echo "Save path: $SAVE_PATH"
+                    echo "Prefix: NONE (empty string)"
+                    echo "=============================================="
 
-                echo "=============================================="
-                echo "PrivCode-Base-0: Zero-Prefix Generation"
-                echo "=============================================="
-                echo "Checkpoint: $CKPT"
-                echo "Save path: $SAVE_PATH"
-                echo "Prefix: NONE (empty string)"
-                echo "=============================================="
-
-                python data/private_syn/generate_uncond_0.py \
-                    --ckpt "$CKPT" \
-                    --save_path "$SAVE_PATH" \
-                    --num_samples $NUM_SAMPLES \
-                    --extractor_model $EXTRACTOR_MODEL \
-                    --extractor_tensor_parallel 2 \
-                    --extractor_batch_size 10
+                    python data/private_syn/generate_uncond_0.py \
+                        --ckpt "$CKPT" \
+                        --save_path "$SAVE_PATH" \
+                        --num_samples $NUM_SAMPLES \
+                        --temperature $TEMP \
+                        --extractor_model $EXTRACTOR_MODEL \
+                        --extractor_tensor_parallel 2 \
+                        --extractor_batch_size 10
+                done
             done
         done
     done

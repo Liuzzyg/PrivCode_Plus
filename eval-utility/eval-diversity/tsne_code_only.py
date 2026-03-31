@@ -29,14 +29,16 @@ plt.rcParams['font.family'] = 'Nimbus Roman'
 # Configuration
 # ============================================================================
 
+TEMP = 0.6
+
 ORIGINAL_DATASET = "ise-uiuc/Magicoder-OSS-Instruct-75K"
 
 PRIVCODE_DATA_PATH = "/bigtemp/fzv6en/liuzheng/dpcode/data/private_syn/Qwen2.5-Coder-1.5B/codeonly/private_syndata_55k_dp4.0_lambda1000to0.1_alpha0.01_datasize55500.jsonl"
 
 # PRIVCODE_UNCOND_DATA_PATH = "/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_uncond_0/Qwen2.5-Coder-1.5B/final_dp4_lambda10.0to1.0_alpha0.01_step400_data50000_tsne.jsonl"
-PRIVCODE_UNCOND_DATA_PATH = "/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_uncond_0/Qwen2.5-Coder-1.5B/dp4_lambda10.0to1.0_alpha0.01_step400_data1500_code_temp0.7.jsonl"
+PRIVCODE_UNCOND_DATA_PATH = f"/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_uncond_0/Qwen2.5-Coder-1.5B/dp4_lambda10.0to1.0_alpha0.01_step400_data1500_temp{TEMP}_code.jsonl"
 
-PRIVCODE_PLUS_DATA_PATH = "/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_plus_new/Qwen2.5-Coder-1.5B/final_latent_dp4_lambda1.0to0.1_alpha0.01_step400_data50000.jsonl"
+PRIVCODE_PLUS_DATA_PATH = f"/bigtemp/fzv6en/liuzheng/privcode_plus/data/privcode_plus_new/Qwen2.5-Coder-1.5B/latent_dp4_lambda1.0to0.1_alpha0.01_step400_data50000_temp{TEMP}_code.jsonl"
 
 EMBEDDING_MODEL = "microsoft/unixcoder-base"
 
@@ -48,7 +50,7 @@ TSNE_N_ITER = 1000
 TSNE_RANDOM_STATE = 42
 
 OUTPUT_DIR = "/p/fzv6enresearch/liuzheng/privcode_plus/eval-utility/eval-diversity/figures"
-OUTPUT_FILENAME = f"tsne_code_only_num{N_SAMPLES}_seed{RANDOM_SEED}.pdf"
+OUTPUT_FILENAME = f"tsne_code_only_num{N_SAMPLES}_seed{RANDOM_SEED}_temp{TEMP}.pdf"
 
 EMBED_CACHE_DIR = "/p/fzv6enresearch/liuzheng/privcode_plus/eval-utility/eval-diversity/embeddings"
 
@@ -168,7 +170,7 @@ def get_embeddings_with_cache(
     If cache exists, load directly; otherwise compute and save.
     """
     os.makedirs(EMBED_CACHE_DIR, exist_ok=True)
-    cache_path = os.path.join(EMBED_CACHE_DIR, f"{cache_name}.npy")
+    cache_path = os.path.join(EMBED_CACHE_DIR, f"{cache_name}_temp{TEMP}.npy")
 
     if os.path.exists(cache_path):
         print(f"[CACHE HIT] Loading embeddings from {cache_path}")

@@ -49,15 +49,17 @@ LANGUAGE_IDENTIFIERS = [
 class ZeroPrefixCodeGenerator:
     """Generate code with NO prefix using the DP-trained model."""
 
-    def __init__(self, ckpt, use_transformers=False):
+    def __init__(self, args, ckpt, use_transformers=False):
         """
         Initialize the zero-prefix code generator.
 
         Args:
+            args: Parsed command-line arguments
             ckpt: Path to model checkpoint (merged checkpoint without latent modules)
             use_transformers: If True, use transformers library
                              If False, use vLLM (faster, recommended)
         """
+        self.args = args
         self.use_transformers = use_transformers
 
         if self.use_transformers:
@@ -84,7 +86,7 @@ class ZeroPrefixCodeGenerator:
             # Generation config
             self.gen_kwargs = {
                 'max_new_tokens': 512,
-                'temperature': 0.8,
+                'temperature': self.args.temperature,
                 'top_p': 0.95,
                 'do_sample': True,
                 'pad_token_id': self.tokenizer.eos_token_id
@@ -101,7 +103,7 @@ class ZeroPrefixCodeGenerator:
             )
             self.sampling_params = SamplingParams(
                 max_tokens=2048,
-                temperature=0.8,
+                temperature=self.args.temperature,
                 top_p=0.8
             )
             print(f"✓ Loaded model with vLLM")
@@ -401,6 +403,7 @@ def main(args):
         # Step 1: Initialize code generator
         print("\n[Step 1] Initializing zero-prefix code generator...")
         generator = ZeroPrefixCodeGenerator(
+            args=args,
             ckpt=args.ckpt,
             use_transformers=args.use_transformers
         )
@@ -498,6 +501,8 @@ if __name__ == "__main__":
                         help="Path to save generated data")
     parser.add_argument("--num_samples", type=int, default=10000,
                         help="Number of samples to generate")
+    parser.add_argument("--temperature", type=float, default=0.8,
+                        help="Temperature for code generation")
     parser.add_argument("--batch_size", type=int, default=128,
                         help="Batch size for code generation")
     parser.add_argument("--use_transformers", action="store_true",
